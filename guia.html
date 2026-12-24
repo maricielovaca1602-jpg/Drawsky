@@ -529,7 +529,7 @@ footer .btn{margin-top:12px}
     <h2>Todo a mano</h2>
 
     <figure class="wheelfig">
-<svg viewBox="0 0 760 480" role="img" aria-label="Cómo funciona la ruedita: tocas el botón flotante, se abre la ruedita con tus herramientas">
+<svg viewBox="0 0 760 480" role="img" aria-label="Cómo funciona la ruedita: vive en una esquina; la giras y al tocar un lápiz salen sus tipos, opciones, valores y paletas en arcos">
   <g transform="translate(36 462) rotate(-38)" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M0 -9 H215 L248 0 L215 9 H0 Q-8 9 -8 0 Q-8 -9 0 -9Z" fill="var(--card)"/>
     <path d="M238 -3 L248 0 L238 3" fill="var(--ink)"/>
@@ -537,24 +537,35 @@ footer .btn{margin-top:12px}
   </g>
   <path class="ar" d="M170 382 C 196 404, 222 410, 246 402"/><path class="ar" d="M236 397 L247 402 L240 411"/>
   <text x="254" y="400" class="hn">Botón del S Pen: un toque = borrador,</text><text x="254" y="426" class="hn">otro toque = vuelves a tu bolígrafo</text>
-  <circle cx="110" cy="110" r="30" fill="var(--ink)"/>
-  <use href="#pen" x="96" y="96" width="28" height="28" class="wi" style="color:#fff"/>
-  <text x="40" y="172" class="hn">tu botón flotante</text>
-  <path class="ar" d="M148 100 C 190 70, 236 80, 268 120"/><path class="ar" d="M256 115 L269 121 L268 107"/>
-  <text x="178" y="66" class="hn c">tócalo</text>
-  <circle cx="400" cy="200" r="130" fill="#2a2d33" stroke="var(--ink)" stroke-width="2.6"/>
-  <circle cx="400" cy="200" r="112" fill="#1d2026"/>
-  <g style="color:#fff"><use href="#pen" x="387.0" y="107.0" width="26" height="26" class="wi"/><use href="#pen" x="427.0" y="117.7" width="26" height="26" class="wi"/><use href="#hl" x="456.3" y="147.0" width="26" height="26" class="wi"/><use href="#eraser" x="467.0" y="187.0" width="26" height="26" class="wi"/><use href="#lasso" x="456.3" y="227.0" width="26" height="26" class="wi"/><use href="#text" x="427.0" y="256.3" width="26" height="26" class="wi"/><use href="#pages" x="387.0" y="267.0" width="26" height="26" class="wi"/><use href="#tpl" x="347.0" y="256.3" width="26" height="26" class="wi"/><use href="#note" x="317.7" y="227.0" width="26" height="26" class="wi"/><use href="#palette" x="307.0" y="187.0" width="26" height="26" class="wi"/><use href="#star" x="317.7" y="147.0" width="26" height="26" class="wi"/><use href="#undo" x="347.0" y="117.7" width="26" height="26" class="wi"/></g>
-  <circle cx="400" cy="200" r="38" fill="#d6e9f5"/>
-  <image href="logo-round.svg" x="366" y="166" width="68" height="68"/>
-  
-  
-  <text x="556" y="190" class="hn">Toca una herramienta:</text><text x="556" y="214" class="hn">se abren su color</text><text x="556" y="238" class="hn">y su grosor</text>
-  <path class="ar" d="M550 204 C 530 200, 512 186, 492 176"/><path class="ar" d="M504 172 L491 175 L499 186"/>
-  <text x="556" y="300" class="hn">Toca el elefantito</text><text x="556" y="324" class="hn">para cerrarla</text>
-  <path class="ar" d="M550 310 C 500 310, 460 270, 430 232"/><path class="ar" d="M429 246 L429 231 L442 237"/>
+  <defs><clipPath id="cwclip"><rect x="40" y="24" width="700" height="340" rx="10"/></clipPath></defs>
+  <g clip-path="url(#cwclip)" stroke="var(--ink)" stroke-width="2.2">
+    <rect x="40" y="24" width="700" height="340" rx="10" fill="var(--card)"/>
+    <circle cx="40" cy="24" r="300" fill="#e7d8f8"/><circle cx="40" cy="24" r="260" fill="#fffdfb"/><circle cx="40" cy="24" r="180" fill="#f4edfb"/><circle cx="40" cy="24" r="144" fill="#dccbf3"/><circle cx="40" cy="24" r="74" fill="#fffdfb"/>
+  </g>
+  <circle cx="40" cy="24" r="138" fill="none" stroke="#8560ab" stroke-width="7" stroke-dasharray="9 9" clip-path="url(#cwclip)"/>
+  <circle cx="143.7" cy="46.0" r="18" fill="#fffdfb"/><use href="#pen" x="132.7" y="35.0" width="22" height="22" class="wi" style="color:#1d2b53"/>
+  <circle cx="127.9" cy="83.3" r="18" fill="#fffdfb"/><use href="#pen" x="116.9" y="72.3" width="22" height="22" class="wi" style="color:#d5708b"/>
+  <circle cx="99.3" cy="111.9" r="18" fill="#fffdfb"/><use href="#pen" x="88.3" y="100.9" width="22" height="22" class="wi" style="color:#2f8d8b"/>
+  <circle cx="62.0" cy="127.7" r="18" fill="#fffdfb"/><use href="#pen" x="51.0" y="116.7" width="22" height="22" class="wi" style="color:#a557c8"/>
+  <text x="100.7" y="174.2" text-anchor="middle" dominant-baseline="central" transform="rotate(-22 100.7 174.2)" style="font:600 17px var(--font-ui,system-ui,sans-serif);fill:#3b2a4d">Grosor</text>
+  <text x="160.4" y="132.4" text-anchor="middle" dominant-baseline="central" transform="rotate(-48 160.4 132.4)" style="font:600 17px var(--font-ui,system-ui,sans-serif);fill:#3b2a4d">Color</text>
+  <text x="195.7" y="68.7" text-anchor="middle" dominant-baseline="central" transform="rotate(-74 195.7 68.7)" style="font:600 17px var(--font-ui,system-ui,sans-serif);fill:#3b2a4d">Línea</text>
+  <text x="171.5" y="271.2" text-anchor="middle" dominant-baseline="central" transform="rotate(-28 171.5 271.2)" style="font:600 17px var(--font-ui,system-ui,sans-serif);fill:#3b2a4d">Estudio</text>
+  <text x="254.5" y="204.0" text-anchor="middle" dominant-baseline="central" transform="rotate(-50 254.5 204.0)" style="font:600 17px var(--font-ui,system-ui,sans-serif);fill:#3b2a4d">Cerezo</text>
+  <text x="306.3" y="110.5" text-anchor="middle" dominant-baseline="central" transform="rotate(-72 306.3 110.5)" style="font:600 17px var(--font-ui,system-ui,sans-serif);fill:#3b2a4d">Pastel</text>
+  <circle cx="257.9" cy="54.6" r="15" fill="#ee7ea0"/>
+  <circle cx="248.5" cy="94.2" r="15" fill="#ffa9ba"/>
+  <circle cx="232.0" cy="131.3" r="15" fill="#ea7d70"/>
+  <circle cx="209.0" cy="164.8" r="15" fill="#ffaf6e"/>
+  <circle cx="180.2" cy="193.5" r="15" fill="#ffe2a6"/>
+  <circle cx="146.7" cy="216.4" r="15" fill="#bcc07b"/>
+  <circle cx="109.4" cy="232.8" r="15" fill="#7d8be0"/>
+  <circle cx="69.9" cy="242.0" r="15" fill="#9a81b0"/>
+  <text x="372" y="92" class="hn">1. Gírala con el dedo</text><text x="372" y="118" class="hn">y toca una herramienta</text>
+  <text x="372" y="166" class="hn">2. Salen sus tipos, sus opciones,</text><text x="372" y="192" class="hn">el valor y tus paletas</text>
+  <text x="372" y="240" class="hn">3. Escribe: se guarda sola</text><text x="372" y="266" class="hn">y tu trazo no se pierde</text>
 </svg>
-<figcaption>Arrástrala a un borde de la pantalla y se vuelve <b>barra lateral</b>; al centro, vuelve a ser ruedita.</figcaption>
+<figcaption>En <b>Ajustes → Herramientas</b> eliges su esquina, o la cambias por la <b>barra</b> a la izquierda, a la derecha o abajo.</figcaption>
 </figure>
     <div class="demos">
       <div class="demo">

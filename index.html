@@ -510,48 +510,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .zoom output{min-width:50px;text-align:center;font-weight:600;font-size:14px}
 @media (max-width:560px){ .zoom output{display:none} .status{display:none} .bottom{justify-content:space-between} }
 
-/* wheel: Drawboard-style levels — tools, then color slices + size, then size dial or free color picker */
-.wheel-wrap{position:fixed;inset:0;background:transparent;z-index:20;overflow:auto}
-.wheel-box{--s:min(330px,86vw);position:absolute;left:16px;top:16px;display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:16px}
-.wheel{width:var(--s);height:var(--s);border-radius:50%;position:relative;flex:none;touch-action:none;color:#eef4ff;filter:drop-shadow(0 10px 24px rgba(10,22,44,.3))}
-.wheel.colorv{background:var(--wdisc)}
-.wsvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.w-band{fill:var(--wband)} .w-disc{fill:var(--wdisc)}
-.w-hov{fill:none;stroke:#6ec6f0;stroke-width:9;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(110,198,240,.7));pointer-events:none}
-.wi.hov{background:rgba(110,198,240,.18)}
-.wi{position:absolute;transform:translate(-50%,-50%);width:calc(var(--s)*.15);height:calc(var(--s)*.15);border-radius:50%;border:0;background:transparent;color:inherit;display:grid;place-items:center;padding:0}
-.wi.sm{width:calc(var(--s)*.15);height:calc(var(--s)*.15);background:rgba(255,255,255,.09)}
-.wi[aria-pressed="true"]{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px var(--accent)}
-.wi .dot{right:3px;bottom:3px;box-shadow:0 0 0 2px var(--wdisc)}
-.bdg{position:absolute;right:-6px;top:-6px;min-width:24px;height:24px;padding:0 5px;box-sizing:border-box;border-radius:99px;background:#0b1328;color:#fff;font:700 11px/24px var(--font-ui);font-variant-numeric:tabular-nums;text-align:center;box-shadow:0 0 0 2px var(--wband);font-style:normal}
-.bdg.txt{font-size:10px}
-.wc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--s)*.2);height:calc(var(--s)*.2);border-radius:50%;border:2px solid rgba(255,255,255,.18);background:#0b1328;color:#fff;display:grid;place-items:center;padding:0}
-.wc img{width:88%;height:88%;border-radius:50%;display:block}
-.w-slice{cursor:pointer;stroke:var(--wband);stroke-width:1.5}
-.w-slice.on{stroke:#fff;stroke-width:3.5}
-.w-more{fill:rgba(255,255,255,.1)}
-.w-plus{fill:#fff;font:600 20px var(--font-ui);pointer-events:none}
-.w-num{fill:#e8f0ff;font:700 10px var(--font-ui);pointer-events:none}
-.w-tick{stroke:rgba(255,255,255,.35);stroke-width:1}
-.w-track{fill:none;stroke:rgba(255,255,255,.14);stroke-width:7;stroke-linecap:round}
-.w-fill{fill:none;stroke:var(--wacc);stroke-width:7;stroke-linecap:round}
-.w-needle{stroke:var(--wacc);stroke-width:3;stroke-linecap:round}
-.w-knob{fill:#fff;stroke:var(--wacc);stroke-width:3}
-.w-plabel{font:700 8.5px var(--font-ui);pointer-events:none}
-.hue-ring{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);-webkit-mask:radial-gradient(circle closest-side,transparent 73%,#000 74%,#000 97%,transparent 98%);mask:radial-gradient(circle closest-side,transparent 73%,#000 74%,#000 97%,transparent 98%)}
-.hue-knob{position:absolute;width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.55);transform:translate(-50%,-50%);pointer-events:none}
-.sv2{position:absolute;left:50%;top:50%;width:50%;height:50%;transform:translate(-50%,-50%);border-radius:10px;touch-action:none;cursor:crosshair}
-.wcap{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:52px;max-width:calc(100vw - 32px);box-sizing:border-box;padding:8px 14px;background:var(--surface);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);font-size:13.5px}
-.cap-txt{display:flex;flex-direction:column;line-height:1.3;min-width:0}
-.cap-txt span{color:var(--muted);font-size:12.5px}
-.wval{display:flex;align-items:baseline;gap:4px;min-width:70px;justify-content:center}
-.wval output{font:700 20px var(--font-ui);font-variant-numeric:tabular-nums}
-.wval small{color:var(--muted)}
-.wcap .big{width:30px;height:30px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--line)}
-.wcap code{font:600 13px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
-.wcap .btn{height:36px;padding:0 12px;font-size:13px}
-.prev{width:36px;height:36px;flex:none;border-radius:10px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
-.prev i{display:block;border-radius:50%}
+/* corner wheel: a roll of washi tape peeking out of a corner; its rings turn */
+.cw{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:6;--cwb:var(--btn,var(--accent));color:var(--fg);-webkit-user-select:none;user-select:none}
+.cw[hidden]{display:none}
+.cwg{position:absolute;width:0;height:0}.cwg.in{animation:cwin .18s ease-out}@keyframes cwin{from{scale:.86;opacity:.35}}
+.cwg>*{position:absolute}
+.cwd{border-radius:50%;box-sizing:border-box;pointer-events:auto;touch-action:none}
+.cwd.big{box-shadow:0 4px 18px rgba(40,25,50,.2)}
+.cwi{left:0;top:0;display:grid;place-items:center;pointer-events:none}
+.cwk{width:32px;height:32px;margin:-16px;border-radius:50%;background:var(--surface)}.cwk.on{box-shadow:0 0 0 2.5px var(--cwb)}
+.cwk>svg{display:block}.cwk>svg.dt{width:28px;height:28px}
+.cwo{height:24px;line-height:24px;padding:0 9px;margin-top:-12px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;transform-origin:0 50%}.cwo.on{background:var(--cwb);color:var(--btn-ink,var(--accent-ink))}
+.cwc{width:26px;height:26px;margin:-13px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 18%,transparent)}.cwc.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--cwb)}
+.cwh{width:116px;height:116px;left:-58px;top:-58px;border-radius:50%;border:1px solid color-mix(in srgb,var(--cwb) 45%,var(--line));background:var(--surface);color:var(--fg);padding:0;pointer-events:auto;touch-action:none}
+.cwh>span{position:absolute;width:40px;height:40px;display:grid;place-items:center}.cwh svg.dt{width:38px;height:38px}
+.cwv{height:24px;line-height:24px;padding:0 9px;border-radius:99px;background:var(--fg);color:var(--surface);font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.cwu{position:absolute;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);box-shadow:var(--shadow);display:grid;place-items:center;padding:0;pointer-events:auto}.cwu:disabled{opacity:.45}
+.cwl{position:absolute;width:214px;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 8px;box-shadow:var(--shadow);transition:opacity .25s;pointer-events:none}.cwl.off{opacity:0}
+:root[data-theme="dark"] .cwk:not([style*=background]),:root[data-theme="dark"] .cwh span:has(.dt){background:#e6e2ea;color:#1d1a22}:root[data-theme="dark"] .cwh span:has(.dt){border-radius:50%}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .cwk:not([style*=background]),:root:not([data-theme]) .cwh span:has(.dt){background:#e6e2ea;color:#1d1a22}:root:not([data-theme]) .cwh span:has(.dt){border-radius:50%}}
+.cwl:before{content:"";position:absolute;left:50%;top:-7px;width:64px;height:15px;margin-left:-32px;transform:rotate(-3deg);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--cwb) 70%,#fff) 0 5px,color-mix(in srgb,var(--cwb) 35%,#fff) 5px 10px)}
+.cwl strong{display:block;font:700 23px/1 'DSHand',Caveat,var(--font-ui)}.cwl small{color:var(--muted);font-size:12.5px}.cwl svg{display:block;width:100%;height:46px;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.cwg.in{animation:none}}
 
 /* pages drawer */
 .drawer-wrap{position:fixed;inset:0;background:var(--scrim);z-index:25}
@@ -779,7 +759,7 @@ input[type=range]{accent-color:var(--accent)}
     <div class="dz b" id="dzB" hidden><span>Suelta aquí: estuche abajo</span></div>
     <div class="dz r" id="dzR" hidden><span>Suelta aquí: barra derecha</span></div>
     <nav class="rail" id="rail" aria-label="Herramientas" hidden></nav>
-    <button class="fab" id="fab" type="button" aria-label="Ruedita de herramientas. Arrástrala para moverla o llévala a un borde para convertirla en barra"></button>
+    <button class="fab" id="fab" type="button" aria-hidden="true" tabindex="-1" hidden></button>
     <section class="home" id="home" hidden aria-label="Inicio">
       <nav class="h-side" id="hSide" aria-label="Carpetas"></nav>
       <div class="h-main">
@@ -822,13 +802,6 @@ input[type=range]{accent-color:var(--accent)}
 </div>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
 
-<div class="wheel-wrap" id="wheelWrap" hidden>
-  <div class="wheel-box" id="wheelBox">
-    <div class="wheel" id="wheel"></div>
-    <div class="wcap" id="wcap" role="status"></div>
-  </div>
-</div>
-
 <div class="drawer-wrap" id="drawerWrap" hidden>
   <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle">
     <div class="dr-h"><h2 id="drTitle">Páginas</h2><div class="seg dr-mode" id="drMode"><button type="button" data-dm="pages" aria-label="Páginas" title="Páginas"></button><button type="button" data-dm="toc" aria-label="Índice" title="Índice"></button><button type="button" data-dm="notes" aria-label="Notas" title="Notas"></button></div><label class="tsize" id="drSize"><span>Tamaño</span><input type="range" id="thumbW" min="70" max="260" step="10" aria-label="Tamaño de las miniaturas"></label><button class="btn" type="button" id="drEdit">Editar</button><button class="icon-btn" type="button" id="drClose" aria-label="Cerrar páginas"></button></div>
@@ -860,12 +833,21 @@ input[type=range]{accent-color:var(--accent)}
       <input type="checkbox" class="switch" id="finger" aria-label="Dibujar también con el dedo">
     </div>
     <div class="row">
-      <div><div class="lab">Herramientas</div><p class="hint">También puedes arrastrarla a un costado o abajo.</p></div>
+      <div><div class="lab">Herramientas</div><p class="hint">La ruedita vive en una esquina. La barra también se arrastra a un costado o abajo.</p></div>
       <div class="seg" id="dockSeg">
         <button type="button" data-dv="left">Izquierda</button>
         <button type="button" data-dv="float">Ruedita</button>
         <button type="button" data-dv="right">Derecha</button>
         <button type="button" data-dv="bottom">Abajo</button>
+      </div>
+    </div>
+    <div class="row" id="cornerRow">
+      <div><div class="lab">Esquina de la ruedita</div><p class="hint">Si escribes con la derecha, arriba a la izquierda no la tapa tu mano.</p></div>
+      <div class="seg" id="cornerSeg">
+        <button type="button" data-cn="0" aria-label="Arriba a la izquierda" title="Arriba a la izquierda">↖</button>
+        <button type="button" data-cn="1" aria-label="Arriba a la derecha" title="Arriba a la derecha">↗</button>
+        <button type="button" data-cn="2" aria-label="Abajo a la izquierda" title="Abajo a la izquierda">↙</button>
+        <button type="button" data-cn="3" aria-label="Abajo a la derecha" title="Abajo a la derecha">↘</button>
       </div>
     </div>
     <div class="group">
@@ -909,7 +891,7 @@ input[type=range]{accent-color:var(--accent)}
       <button class="btn" type="button" id="freeSpace">Liberar espacio</button>
     </div>
     <div class="group">
-      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 23-dic-2026 (65)</small></div>
+      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 24-dic-2026 (66)</small></div>
       <p class="hint">Los archivos de Drive se guardan dentro del mismo PDF: tus trazos se ven en Drive desde el celular o la computadora, y en DrawSky siguen siendo editables. Sin internet puedes seguir escribiendo en los archivos que ya abriste; se suben solos cuando vuelve la conexión. Si alguien cambió el archivo en otro lugar, DrawSky guarda tus trazos como copia para no pisar nada. Los cuadernos y PDFs de la tableta se suben con "Subir a Drive" a una carpeta llamada DrawSky.</p>
     </div>
   </section>
@@ -930,7 +912,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const MM = 72 / 25.4;
 const stage = $('#stage'), viewer = $('#viewer'), pagesEl = $('#pages'), rail = $('#rail'), fab = $('#fab');
-const wheelWrap = $('#wheelWrap'), wheelBox = $('#wheelBox'), wheel = $('#wheel');
 const ecur = $('#ecur'), statusEl = $('#status');
 
 /* ---------- icons ---------- */
@@ -1052,7 +1033,7 @@ function toolName(t){
   const st = (prefs.tools[t] && prefs.tools[t].style) || 'pluma';
   return PEN_STYLES[st] + ' ' + (t === 'pen1' ? 1 : 2);
 }
-const DEF = { sens:0.7, snap:true, finger:false, theme:'system', tool:'pen1', dock:'float', fabPos:null, openNb:[], thumbCols:'1', editCols:'2x2', thumbW:120, presets:[], homeView:'list',
+const DEF = { sens:0.7, snap:true, finger:false, theme:'system', tool:'pen1', dock:'float', corner:0, openNb:[], thumbCols:'1', editCols:'2x2', thumbW:120, presets:[], homeView:'list',
   tools:{ pen1:{color:'#1d2b53',size:1.2}, pen2:{color:'#d63a4a',size:1.8}, hl:{color:'#ffd43b',size:12}, eraser:{size:24}, hand:{}, select:{}, lasso:{}, text:{color:'#1d2b53',size:14}, table:{rows:4,cols:3,size:10,head:true,color:'#7cb098',ff:'inter'}, stk:{pack:'estudio',cur:'b:star',w:64}, tape:{color:'#a9c1f5',w:16,pat:'rayas'}, convert:{} } };
 const saved = store.get('drawsky:prefs') || {};
 const prefs = Object.assign({}, DEF, saved, {
@@ -1061,6 +1042,7 @@ const prefs = Object.assign({}, DEF, saved, {
 });
 if (!prefs.beige1){ prefs.beige1 = true; prefs.theme = 'beige'; setTimeout(() => savePrefs(), 0); } /* v61: Beige becomes the look once; Celeste and Oscuro stay in Ajustes */
 if (!['float', 'left', 'right', 'bottom'].includes(prefs.dock)) prefs.dock = 'float';
+if (![0, 1, 2, 3].includes(prefs.corner)) prefs.corner = 0; delete prefs.fabPos;
 ['pen1', 'pen2', 'text'].forEach(k => { if (!Array.isArray(prefs.fav[k]) || k === 'text' && prefs.fav.text === prefs.fav.pen) prefs.fav[k] = prefs.fav.pen.slice(); });
 if (!Array.isArray(prefs.openNb)) prefs.openNb = [];
 let tool = TOOL_INFO[prefs.tool] ? prefs.tool : 'pen1';
@@ -1165,7 +1147,7 @@ function makePage(d, spec){
 }
 function reindex(d){ d.pages.forEach((p, i) => { p.i = i; p.el.dataset.i = i; p.num.textContent = d.kind === 'card' ? (d.pages.length === 2 ? ['Anverso', 'Reverso'][i] : '') : i + 1; }); }
 const baseWidth = () => { const c = doc && doc.kind === 'card' && doc.pages[0]; /* a study card fits whole on the screen */
-  return c ? Math.max(240, Math.min(viewer.clientWidth - 130, (viewer.clientHeight - 48 - (prefs.dock === 'bottom' ? 66 : 0)) * c.wPt / c.hPt, 1100)) : Math.max(240, Math.min(viewer.clientWidth - 32, 920)); };
+  return c ? Math.max(240, Math.min(viewer.clientWidth - (prefs.dock === 'float' ? 190 : 130), (viewer.clientHeight - 48 - (prefs.dock === 'bottom' ? 66 : 0)) * c.wPt / c.hPt, 1100)) : Math.max(240, Math.min(viewer.clientWidth - 32, 920)); };
 function sizePage(p){
   const ref = Math.max(...p.doc.pages.map(q => q.wPt)) || p.wPt;
   const w = Math.round(baseWidth() * zoom * (p.wPt / ref)), h = Math.round(w * p.hPt / p.wPt);
@@ -1681,7 +1663,7 @@ function drawSample(i, ctx, sc){
       'Mantén presionado el botón del S Pen y pasa sobre un trazo: se borra.',
       'Toca "Nuevo" arriba para crear un cuaderno con plantilla y tamaño de hoja; tus archivos quedan en pestañas.',
       'Toca el botón de páginas abajo a la izquierda: ve miniaturas, reordena, duplica o elimina páginas.',
-      'Arrastra la ruedita a un borde para convertirla en barra lateral.'
+      'Gira la ruedita de la esquina para ver tus herramientas; en Ajustes eliges su esquina o la cambias por la barra.'
     ];
     let y = 178; ctx.font = '400 12px Figtree, sans-serif';
     items.forEach((t, n) => {
@@ -3443,7 +3425,7 @@ document.addEventListener('contextmenu', e => {
   lastCtx = now;
   if (active || now - lastPenT > 1500) return;
   if (!$('#sheetWrap').hidden){ penBtnSeen = true; logPen('botón del S Pen detectado: cambia al borrador'); updateDiag(e); return; }
-  if (!doc || homeOn || !wheelWrap.hidden || !drawerWrap.hidden || !dlgWrap.hidden) return;
+  if (!doc || homeOn || !drawerWrap.hidden || !dlgWrap.hidden) return;
   /* only over the sheet: a long press on a slider, button or panel must never switch to the eraser */
   if (!e.target.closest || !e.target.closest('#viewer') || e.target.closest('.tpanel,.rail,.menu,.selmenu,.note-pin,.findbar,input,button')) return;
   penBtnSeen = true;
@@ -3517,44 +3499,33 @@ $('#zOut').addEventListener('click', () => setZoom(zoom / 1.25));
 $('#zFit').addEventListener('click', () => setZoom(1));
 let lastW = 0;
 new ResizeObserver(() => {
-  placeFab(); fitRail();
+  if (CW) CW.resize(); fitRail();
   if (!doc || homeOn || viewer.clientWidth === lastW) return;
   lastW = viewer.clientWidth;
   const frac = viewer.scrollTop / Math.max(1, viewer.scrollHeight);
   layout(); viewer.scrollTop = frac * viewer.scrollHeight; updateVisible();
 }).observe(stage);
 
-/* ---------- dock: floating wheel button or left/right rail ---------- */
+/* ---------- dock: wheel in a corner, or the rail on a side or at the bottom ---------- */
 function setFabXY(x, y){ fab.style.left = x + 'px'; fab.style.top = y + 'px'; fab.style.right = 'auto'; fab.style.bottom = 'auto'; }
-function placeFab(){
-  if (prefs.dock !== 'float') return;
-  const p = prefs.fabPos;
-  if (!p){ fab.style.left = ''; fab.style.top = ''; fab.style.right = ''; fab.style.bottom = ''; return; }
-  const w = stage.clientWidth, h = stage.clientHeight;
-  setFabXY(clamp(p.fx * w, 8, Math.max(8, w - 72)), clamp(p.fy * h, 8, Math.max(8, h - 72)));
-}
 function applyDock(){
   const d = prefs.dock;
   rail.hidden = d === 'float'; if (d === 'float') closeToolPanel();
   const sideWas = dockSide(); rail.classList.toggle('left', d === 'left'); rail.classList.toggle('bottom', d === 'bottom'); $('.app').classList.toggle('dock-b', d === 'bottom');
   if (sideWas !== dockSide()){ closeToolPanel(); if (doc && !homeOn && doc.kind === 'card') layout(); } renderRail();
-  fab.hidden = d !== 'float';
-  placeFab();
+  fab.hidden = true; if (CW) CW.show(d === 'float');
 }
 function zoneAt(x, y){
   const r = stage.getBoundingClientRect();
   if (y > r.bottom - 76 && x > r.left + 80 && x < r.right - 80) return 'bottom';
   return x < r.left + 80 ? 'left' : x > r.right - 80 ? 'right' : null;
 }
-let drag = null, fabDragged = false;
+let drag = null;
 function startDrag(e, fromGrip){
   e.preventDefault();
   drag = { id:e.pointerId, sx:e.clientX, sy:e.clientY, moved:false, fromGrip };
   try { e.currentTarget.setPointerCapture(e.pointerId); } catch(_){}
 }
-fab.addEventListener('pointerdown', e => startDrag(e, false));
-/* a quick tap opens the wheel on click, after the finger lifts, so the same tap cannot land on the wheel's backdrop and close it */
-fab.addEventListener('click', () => { if (fabDragged){ fabDragged = false; return; } openWheel(fab); });
 window.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
   if (!drag.moved){
@@ -3570,12 +3541,11 @@ function endDrag(e, cancelled){
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   $('#dzL').hidden = true; $('#dzR').hidden = true; $('#dzB').hidden = true;
-  if (!d.fromGrip) fabDragged = d.moved;
   if (!d.moved) return;
   if (!cancelled){
     const z = zoneAt(e.clientX, e.clientY), r = stage.getBoundingClientRect();
     if (z) prefs.dock = z;
-    else { prefs.dock = 'float'; prefs.fabPos = { fx:parseFloat(fab.style.left) / r.width, fy:parseFloat(fab.style.top) / r.height }; }
+    else { prefs.dock = 'float'; prefs.corner = (e.clientX > r.left + r.width / 2 ? 1 : 0) + (e.clientY > r.top + r.height / 2 ? 2 : 0); }
     savePrefs();
   }
   applyDock();
@@ -3584,7 +3554,7 @@ window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
 
 /* ---------- tools: rail ---------- */
-function setTool(t){ clearSel(); clearLasso(); if (textEdit) commitText(); tool = t; setTimeout(refreshToolPanel, 0); savePrefs(); renderRail(); if (!wheelWrap.hidden) renderWheelView(); if (t !== 'eraser') ecur.hidden = true; }
+function setTool(t){ clearSel(); clearLasso(); if (textEdit) commitText(); tool = t; setTimeout(refreshToolPanel, 0); savePrefs(); renderRail(); if (t !== 'eraser') ecur.hidden = true; }
 /* pens, highlighter, eraser and tape drawn as real objects, tip up (the rail turns them); a white band shows the thickness */
 const PEN_TIPS = {
   pluma:c => `<path d="M17 0C21 7 23 11 23 17H11C11 11 13 7 17 0Z" fill="#d9c9a3" stroke="rgba(60,40,50,.35)" stroke-width=".8"/><path d="M17 3V11" stroke="rgba(60,40,50,.55)" stroke-width="1"/><circle cx="17" cy="12" r="1.5" fill="rgba(60,40,50,.55)"/>`,
@@ -3611,7 +3581,9 @@ function drawnBtn(t){
 function fitRail(){ rail.classList.toggle('two', !rail.hidden && dockSide() !== 'bottom' && !prefs.railMin && stage.clientHeight < 752); }
 const imgPick = document.createElement('input'); imgPick.type = 'file'; imgPick.accept = 'image/*'; imgPick.hidden = true; document.body.appendChild(imgPick);
 imgPick.addEventListener('change', () => { const f = imgPick.files && imgPick.files[0]; imgPick.value = ''; const v = f && viewCenter(); if (v) pasteImage(v.p, v.x, v.y, f); });
+var CW = null; /* the corner wheel, built when everything is ready */
 function renderRail(){
+  if (CW) CW.sync();
   const items = ['lasso', 'stk', 'image', 'text', 'table', 'convert', 'select', 'hand'];
   const u = doc ? doc.undo.length : 0, r = doc ? doc.redo.length : 0;
   const ds = dockSide(), fold = ds === 'bottom' ? (prefs.railMin ? 'up' : 'down') : ds === 'left' ? (prefs.railMin ? 'right' : 'left') : (prefs.railMin ? 'left' : 'right');
@@ -3673,258 +3645,20 @@ rail.addEventListener('click', e => {
   else act(b.dataset.act);
 });
 
-/* ---------- wheel: levels like Drawboard ----------
-   main: tools (with size badges) · tool: favorite color slices, "+" for any color, size, pen type, save pen
-   size: a dial you turn with the pen or finger · color: hue ring + shade square · favs: saved pens */
-const wcap = $('#wcap'), LOGO = 'logo-round.svg';
-const STYLE_SHORT = { pluma:'Plu', pincel:'Pin', boligrafo:'Bol', lapiz:'Láp', estilografo:'Est', rotulador:'Rot' };
-let wheelAnchor = { x:0, y:0 }, wheelView = 'main', wheelOpenedAt = 0, hsv = { h:210, s:.6, v:.4 }, wdrag = null;
-const pol = (r, deg) => { const a = deg * Math.PI / 180; return [100 + r * Math.cos(a), 100 + r * Math.sin(a)]; };
-const pct = (r, deg) => { const [x, y] = pol(r, deg); return `left:${x / 2}%;top:${y / 2}%`; };
-function sector(r0, r1, a0, a1){
-  const [x0, y0] = pol(r1, a0), [x1, y1] = pol(r1, a1), [x2, y2] = pol(r0, a1), [x3, y3] = pol(r0, a0), lg = a1 - a0 > 180 ? 1 : 0;
-  return `M${x0} ${y0}A${r1} ${r1} 0 ${lg} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${lg} 0 ${x3} ${y3}Z`;
-}
-function arcPath(r, a0, a1){
-  if (a1 - a0 < 0.5) return '';
-  const [x0, y0] = pol(r, a0), [x1, y1] = pol(r, a1);
-  return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
-}
+/* ---------- pens: sizes, favorites, colors ---------- */
 const PT2MM = 0.3528;
 const fmtSize = (kd, v) => kd === 'pen' ? (Math.round(v * PT2MM * 100) / 100).toFixed(2) : String(Math.round(v * 2) / 2);
-const badge = t => { const c = prefs.tools[t]; return c && c.size != null ? `<em class="bdg">${fmtSize(kind(t), c.size)}</em>` : ''; };
 const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; };
 const sameColor = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
-function viewMain(){
-  const items = ['hand', 'select', 'lasso', 'convert', 'text', 'table', 'stk', 'tape', 'pen1', 'pen2', 'hl', 'eraser', 'favs', 'undo', 'redo'], stepA = 360 / items.length;
-  const names = { favs:'Bolígrafos favoritos', undo:'Deshacer', redo:'Rehacer' };
-  let h = `<svg viewBox="0 0 200 200" class="wsvg" aria-hidden="true"><circle cx="100" cy="100" r="99" class="w-band"/><circle cx="100" cy="100" r="84" class="w-disc"/><path class="w-hov" id="wHov" d=""/></svg>`;
-  items.forEach((k, i) => {
-    const isTool = !!TOOL_INFO[k], icon = isTool ? TOOL_INFO[k].icon : (k === 'favs' ? 'star' : k), name = isTool ? toolName(k) : names[k];
-    const c = isTool && prefs.tools[k].color, dis = doc && ((k === 'undo' && !doc.undo.length) || (k === 'redo' && !doc.redo.length));
-    h += `<button type="button" class="wi" data-ang="${-90 + i * stepA}" data-span="${stepA}" style="${pct(58, -90 + i * stepA)}${dis ? ';opacity:.3' : ''}" data-${isTool ? 'tool' : 'act'}="${k}" aria-label="${name}" title="${name}"${isTool ? ` aria-pressed="${k === tool}"` : ''}>${svg(icon, 24)}${c ? `<i class="dot" style="background:${c}"></i>` : ''}${isTool ? badge(k) : ''}</button>`;
-  });
-  h += `<button type="button" class="wc" data-act="close" aria-label="Cerrar ruedita"><img src="${LOGO}" alt=""></button>`;
-  wheel.innerHTML = h;
-  wcap.innerHTML = `<div class="cap-txt"><strong>Elige una herramienta</strong><span>Al tocar un bolígrafo, resaltador o borrador se abren su color y grosor</span></div>`;
-}
 function presetIndex(){
   const c = prefs.tools[tool];
   return prefs.presets.findIndex(p => p.style === (c.style || 'pluma') && sameColor(p.color, c.color) && Math.abs(p.size - c.size) < 0.05);
 }
-function viewTool(){
-  const kd = kind(tool), cfg = prefs.tools[tool], hasColor = kd === 'pen' || kd === 'hl' || kd === 'text';
-  let s = `<svg viewBox="0 0 200 200" class="wsvg"><circle cx="100" cy="100" r="99" class="w-band"/>`;
-  if (hasColor){
-    const favs = favOf(tool).slice(0, MAX_FAV), n = favs.length + 1, step = 360 / n;
-    favs.forEach((c, i) => {
-      s += `<path d="${sector(62, 96, -90 + i * step + 1, -90 + (i + 1) * step - 1)}" fill="${c}" class="w-slice${sameColor(c, cfg.color) ? ' on' : ''}" data-color="${c}"><title>Color favorito ${i + 1}</title></path>`;
-    });
-    const a0 = -90 + favs.length * step + 1, a1 = -90 + n * step - 1, [px, py] = pol(79, (a0 + a1) / 2);
-    s += `<path d="${sector(62, 96, a0, a1)}" class="w-slice w-more" data-view="color"><title>Elegir cualquier color</title></path><text x="${px}" y="${py}" class="w-plus" text-anchor="middle" dominant-baseline="central">+</text>`;
-  }
-  s += `<circle cx="100" cy="100" r="${hasColor ? 58 : 84}" class="w-disc"/></svg>`;
-  const btn = (deg, attr, icon, label, extra = '') => `<button type="button" class="wi sm" style="${pct(hasColor ? 34 : 50, deg)}" ${attr} aria-label="${label}" title="${label}">${svg(icon, 22)}${extra}</button>`;
-  let h = s + btn(0, 'data-view="size"', 'size', `Grosor ${fmtSize(kd, cfg.size)}`, `<em class="bdg">${fmtSize(kd, cfg.size)}</em>`);
-  if (hasColor) h += btn(180, 'data-view="color"', 'palette', 'Elegir cualquier color', `<i class="dot" style="background:${cfg.color}"></i>`);
-  if (kd === 'eraser'){
-    const m = cfg.mode || 'stroke';
-    h += btn(150, `data-emode="stroke" aria-pressed="${m === 'stroke'}"`, 'eraser', 'Borrar el trazo completo', '<em class="bdg txt">Trazo</em>');
-    h += btn(210, `data-emode="partial" aria-pressed="${m === 'partial'}"`, 'eraser', 'Borrar solo una parte', '<em class="bdg txt">Parcial</em>');
-    h += btn(90, `data-act="hlonly" aria-pressed="${!!cfg.hlOnly}"`, 'hl', 'Borrar solo resaltado', '<em class="bdg txt">Solo res.</em>');
-    h += btn(-90, `data-act="clearpage"${clearArmed ? ' style="background:#d63a4a"' : ''}`, 'trash', 'Limpiar página', `<em class="bdg txt">${clearArmed ? '¿Seguro?' : 'Limpiar'}</em>`);
-  }
-  if (kd === 'hl'){
-    const al = Math.round((cfg.alpha != null ? cfg.alpha : 0.45) * 100);
-    h += btn(90, 'data-view="alpha"', 'hl', `Intensidad ${al}%`, `<em class="bdg">${al}%</em>`);
-    h += btn(-90, `data-act="straight" aria-pressed="${!!cfg.straight}"`, 'minus', 'Resaltar siempre en línea recta', '<em class="bdg txt">Recto</em>');
-    h += btn(135, `data-act="hlstyle" aria-pressed="${cfg.style === 'rotulador'}"`, 'pen', cfg.style === 'rotulador' ? 'Rotulador (toca para resaltador)' : 'Resaltador (toca para rotulador)', `<em class="bdg txt">${cfg.style === 'rotulador' ? 'Rotul.' : 'Resalt.'}</em>`);
-  }
-  if (kd === 'pen'){
-    const st = cfg.style || 'pluma', saved = presetIndex() >= 0;
-    h += btn(90, 'data-view="style"', 'pen', `Tipo de trazo: ${PEN_STYLES[st]}`, `<em class="bdg txt">${STYLE_SHORT[st]}</em>`);
-    h += btn(-90, 'data-act="savepen"', 'star', saved ? 'Quitar de bolígrafos favoritos' : 'Guardar en bolígrafos favoritos', saved ? '<i class="dot" style="background:#ffd43b"></i>' : '');
-  }
-  h += `<button type="button" class="wc" data-view="main" aria-label="Volver a herramientas">${svg('back', 24)}</button>`;
-  wheel.innerHTML = h;
-  const sub = kd === 'pen' ? `${PEN_STYLES[cfg.style || 'pluma']} · toca un color de tus favoritos` : kd === 'text' ? 'Toca la hoja donde quieres escribir con el teclado' : kd === 'hl' ? 'Toca un color de tus favoritos'
-    : (cfg.mode === 'partial' ? 'Parcial: borra solo lo que tocas, por ejemplo una letra' : 'Trazo: borra el trazo completo que tocas');
-  const al = Math.round((cfg.alpha != null ? cfg.alpha : 0.45) * 100);
-  wcap.innerHTML = `<div class="cap-txt"><strong>${toolName(tool)}</strong><span>${sub}</span></div><button type="button" class="btn primary" data-view="more" style="height:38px;flex:none">${svg('settings', 18)}Más ajustes</button>`;
-}
-wcap.addEventListener('input', e => {
-  if (e.target.id !== 'hlAlpha') return;
-  const v = +e.target.value; prefs.tools.hl.alpha = v / 100; savePrefs();
-  $('#hlAlphaOut').textContent = v + '%';
-  if (wheelView === 'alpha') wheel.querySelectorAll('[data-alpha]').forEach(x => x.classList.toggle('on', Math.abs(+x.dataset.alpha - v) < 3));
-});
-const DIAL_A0 = -225, DIAL_SW = 270;
-function niceTicks(min, max){
-  const raw = (max - min) / 8, steps = [0.5, 1, 2, 2.5, 5, 10, 20];
-  const st = steps.find(x => x >= raw) || 20, out = [];
-  for (let v = Math.ceil(min / st) * st; v <= max + 1e-9; v += st) out.push(+v.toFixed(2));
-  return out;
-}
-function viewSize(){
-  const kd = kind(tool), rg = SIZE_RANGE[kd];
-  let s = `<svg viewBox="0 0 200 200" class="wsvg"><circle cx="100" cy="100" r="99" class="w-band"/><circle cx="100" cy="100" r="95" class="w-disc"/>`;
-  for (let i = 0; i <= 40; i++){
-    const d = DIAL_A0 + i / 40 * DIAL_SW, [x0, y0] = pol(66, d), [x1, y1] = pol(i % 5 ? 69 : 72, d);
-    s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="w-tick"/>`;
-  }
-  const K = kd === 'pen' ? PT2MM : 1;
-  niceTicks(rg.min * K, rg.max * K).forEach(m => {
-    const v = m / K; if (v < rg.min - 1e-6 || v > rg.max + 1e-6) return;
-    const [x, y] = pol(83, DIAL_A0 + (v - rg.min) / (rg.max - rg.min) * DIAL_SW);
-    s += `<text x="${x}" y="${y}" class="w-num" text-anchor="middle" dominant-baseline="central">${m}</text>`;
-  });
-  s += `<path class="w-track" d="${arcPath(54, DIAL_A0, DIAL_A0 + DIAL_SW)}"/><path id="dFill" class="w-fill" d=""/><line id="dNeedle" class="w-needle" x1="100" y1="100" x2="100" y2="100"/><circle id="dKnob" r="7" class="w-knob" cx="100" cy="100"/></svg>`;
-  wheel.innerHTML = s + `<button type="button" class="wc" data-view="tool" aria-label="Volver">${svg('back', 24)}</button>`;
-  wcap.innerHTML = `<button type="button" class="icon-btn" data-step="-1" aria-label="Más delgado">${svg('minus', 18)}</button>
-    <span class="wval"><output id="dVal"></output><small>${rg.unit}</small></span>
-    <span class="prev" id="wPrev"><i></i></span>
-    <button type="button" class="icon-btn" data-step="1" aria-label="Más grueso">${svg('plus', 18)}</button>`;
-  updateDial();
-}
-function updateDial(){
-  const kd = kind(tool), rg = SIZE_RANGE[kd], v = prefs.tools[tool].size;
-  const d = DIAL_A0 + (clamp(v, rg.min, rg.max) - rg.min) / (rg.max - rg.min) * DIAL_SW, [x, y] = pol(62, d);
-  const f = $('#dFill'); if (!f) return;
-  f.setAttribute('d', arcPath(54, DIAL_A0, d));
-  const n = $('#dNeedle'); n.setAttribute('x2', x); n.setAttribute('y2', y);
-  const k = $('#dKnob'); k.setAttribute('cx', x); k.setAttribute('cy', y);
-  $('#dVal').textContent = fmtSize(kd, v);
-  updatePreview();
-}
-function setSize(v){
-  const kd = kind(tool), rg = SIZE_RANGE[kd];
-  prefs.tools[tool].size = kd === 'pen' ? +(clamp(Math.round(v * PT2MM * 100) / 100, 0.1, 3) / PT2MM).toFixed(4) : +clamp(Math.round(v / rg.step) * rg.step, rg.min, rg.max).toFixed(2);
-  updateDial();
-}
-function updatePreview(){
-  const kd = kind(tool), cfg = prefs.tools[tool], i = $('#wPrev i'); if (!i) return;
-  const px = clamp(kd === 'eraser' ? cfg.size * 0.45 : cfg.size * 1.35, 2, 32);
-  i.style.width = px + 'px'; i.style.height = px + 'px';
-  i.style.background = kd === 'eraser' ? 'transparent' : cfg.color;
-  i.style.border = kd === 'eraser' ? '1.5px solid #13213a' : '0';
-  i.style.opacity = kd === 'hl' ? String(cfg.alpha != null ? cfg.alpha : 0.45) : '1';
-}
-function viewColor(){
-  hsv = hex2hsv(prefs.tools[tool].color);
-  wheel.innerHTML = `<div class="hue-ring"></div><span class="hue-knob" id="hueKnob"></span><canvas class="sv2" id="sv" aria-label="Elige el tono claro u oscuro"></canvas>`;
-  wcap.innerHTML = `<button type="button" class="icon-btn" data-view="tool" aria-label="Volver">${svg('back', 20)}</button>
-    <span class="big" id="pickBig"></span><code id="pickHex"></code><button type="button" class="btn" id="favBtn"></button>
-    <div class="wpal">${mainPals().map(p => p.colors.map(c => `<button type="button" class="sq" data-color="${c}" style="--c:${c}" aria-label="Color ${c}"></button>`).join('')).join('<i class="wsep"></i>')}</div>`;
-  const c = $('#sv'), d = DPR(); c.width = Math.round(c.clientWidth * d); c.height = Math.round(c.clientHeight * d);
-  drawSV(); placeHueKnob(); showPicked(prefs.tools[tool].color);
-}
-function placeHueKnob(){
-  const k = $('#hueKnob'); if (!k) return;
-  k.setAttribute('style', pct(85.5, hsv.h - 90) + `;background:hsl(${hsv.h},100%,50%)`);
-}
-function showPicked(c){
-  const b = $('#pickBig'); if (b) b.style.background = c;
-  const x = $('#pickHex'); if (x) x.textContent = c.toUpperCase();
-  updateFavBtn();
-}
-function viewFavs(){
-  const ps = prefs.presets;
-  let s = `<svg viewBox="0 0 200 200" class="wsvg"><circle cx="100" cy="100" r="99" class="w-band"/>`;
-  if (ps.length){
-    const n = Math.max(ps.length, 3), step = 360 / n;
-    ps.forEach((p, i) => {
-      const a0 = -90 + i * step + 1, a1 = -90 + (i + 1) * step - 1, [x, y] = pol(70, (a0 + a1) / 2);
-      s += `<path d="${sector(40, 96, a0, a1)}" fill="${p.color}" class="w-slice" data-preset="${i}"><title>${PEN_STYLES[p.style]} ${fmtSize('pen', p.size)} mm</title></path>`;
-      s += `<text x="${x}" y="${y}" class="w-plabel" fill="${lum(p.color) > 0.6 ? '#13213a' : '#ffffff'}" text-anchor="middle" dominant-baseline="central">${STYLE_SHORT[p.style]} ${fmtSize('pen', p.size)}</text>`;
-    });
-  }
-  s += `<circle cx="100" cy="100" r="38" class="w-disc"/></svg>`;
-  wheel.innerHTML = s + `<button type="button" class="wc" data-view="main" aria-label="Volver a herramientas">${svg('back', 24)}</button>`;
-  wcap.innerHTML = `<div class="cap-txt"><strong>Bolígrafos favoritos</strong><span>${ps.length ? 'Toca uno para usarlo' : 'Aún no tienes. En un bolígrafo, toca la estrella para guardarlo.'}</span></div>`;
-}
 const STYLE_DESC = { pluma:'Tinta elegante: gruesa al bajar y fina de costado', pincel:'De hilo muy fino a trazo ancho según tu presión: para títulos y lettering', boligrafo:'Fino y suave, para escribir mucho', lapiz:'Grafito con textura: suave y algo translúcido', estilografo:'Línea firme, oscura y siempre igual: para esquemas y dibujos', rotulador:'Punta ancha cuadrada y translúcida, como plumón' };
-const ALPHAS = [15, 30, 45, 60, 80, 100];
-function viewAlpha(){
-  const cfg = prefs.tools.hl, cur = Math.round((cfg.alpha != null ? cfg.alpha : 0.45) * 100), step = 360 / ALPHAS.length;
-  let s = `<svg viewBox="0 0 200 200" class="wsvg"><circle cx="100" cy="100" r="99" class="w-band"/>`;
-  ALPHAS.forEach((v, i) => {
-    const a0 = -90 - step / 2 + i * step + 1.5, a1 = a0 + step - 3, [x, y] = pol(68, (a0 + a1) / 2);
-    s += `<path d="${sector(40, 96, a0, a1)}" fill="#ffffff" class="w-slice${Math.abs(v - cur) < 3 ? ' on' : ''}" data-alpha="${v}"><title>Intensidad ${v}%</title></path>`;
-    s += `<path d="${sector(40, 96, a0, a1)}" fill="${cfg.color}" fill-opacity="${v / 100}" style="pointer-events:none"/>`;
-    s += `<text x="${x}" y="${y}" class="w-olabel" fill="#13213a" style="fill:#13213a" text-anchor="middle" dominant-baseline="central" pointer-events="none">${v}%</text>`;
-  });
-  s += `<circle cx="100" cy="100" r="38" class="w-disc"/></svg>`;
-  wheel.innerHTML = s + `<button type="button" class="wc" data-view="tool" aria-label="Volver">${svg('back', 24)}</button>`;
-  wcap.innerHTML = `<div class="cap-txt"><strong>Intensidad del resaltador: ${cur}%</strong><span>Menos: casi transparente · 100%: marcado como plumón</span></div>
-    <label class="alpha"><input type="range" id="hlAlpha" min="10" max="100" step="5" value="${cur}" aria-label="Intensidad del resaltador"><b id="hlAlphaOut">${cur}%</b></label>`;
-}
-function penPreview(){
-  const cfg = prefs.tools[tool], st = cfg.style || 'pluma', sens = cfg.sens != null ? cfg.sens : prefs.sens, size = Math.max(1.6, cfg.size) * 2.2;
-  const pts = [];
-  for (let i = 0; i <= 60; i++){ const t = i / 60, pr = 0.25 + 0.75 * Math.sin(t * Math.PI); pts.push([40 + t * 120, 100 - 22 * Math.sin(t * Math.PI * 2), penWidth(st, size, pr, sens)]); }
-  const s = { t:'pen', st, size, pts, color:'#eef4ff' }; if (st === 'pluma' && cfg.round != null) s.nr = cfg.round;
-  const g = strokeGeom(s, true), op = g.alpha != null ? ` opacity="${g.alpha}"` : '';
-  return g.mode === 'fill' ? `<path d="${g.d}" fill="#eef4ff"${op}/>` : `<path d="${g.d}" fill="none" stroke="#eef4ff" stroke-width="${g.w}" stroke-linecap="${g.cap}" stroke-linejoin="round"${op}/>`;
-}
-function viewPenSet(){
-  const cfg = prefs.tools[tool], st = cfg.style || 'pluma', pc = v => Math.round(v * 100);
-  wheel.innerHTML = `<svg viewBox="0 0 200 200" class="wsvg"><circle cx="100" cy="100" r="99" class="w-band"/><circle cx="100" cy="100" r="92" class="w-disc"/><text x="100" y="52" class="w-olabel" text-anchor="middle">${PEN_STYLES[st]}</text><g id="penPrev">${penPreview()}</g></svg>
-    <button type="button" class="wc" data-view="tool" aria-label="Volver" style="top:78%">${svg('back', 24)}</button>`;
-  const row = (id, label, v) => `<label class="alpha pset">${label}<input type="range" id="${id}" min="0" max="100" step="5" value="${v}"><b>${v}%</b></label>`;
-  let h = `<div class="pset-box"><strong>Ajustes de ${PEN_STYLES[st]}</strong>` + row('psStab', 'Estabilización del trazo', pc(cfg.stab != null ? cfg.stab : 0.3));
-  if (!['estilografo', 'rotulador'].includes(st)) h += row('psSens', 'Sensibilidad a la presión', pc(cfg.sens != null ? cfg.sens : prefs.sens));
-  if (st === 'pluma') h += row('psRound', 'Redondez de la punta', pc(cfg.round != null ? cfg.round : 0.32));
-  h += row('psAlpha', 'Opacidad', pc(cfg.alpha != null ? cfg.alpha : 1));
-  h += `<div class="dashes">${Object.keys(DASHES).map(k => `<button type="button" data-act="pdash:${k}" aria-pressed="${(cfg.dash || 'solid') === k}" title="${DASHES[k]}">${dashIcon(k)}</button>`).join('')}<button type="button" class="btn" data-act="pstraight" aria-pressed="${!!cfg.straight}" style="height:34px">Enderezar líneas ${cfg.straight ? 'sí' : 'no'}</button></div>`;
-  wcap.innerHTML = h + `<span class="hint" style="margin:0">Más estabilización: letra más limpia y pareja, con un poco de retraso.</span></div>`;
-}
-wcap.addEventListener('input', e => {
-  const map = { psStab:'stab', psSens:'sens', psRound:'round', psAlpha:'alpha' }, k = map[e.target.id]; if (!k) return;
-  const v = +e.target.value; prefs.tools[tool][k] = v / 100; savePrefs();
-  e.target.nextElementSibling.textContent = v + '%';
-  const g = $('#penPrev'); if (g) g.innerHTML = penPreview();
-});
-function viewStyle(){
-  const cur = prefs.tools[tool].style || 'pluma', keys = PEN_CHOICES, step = 360 / keys.length;
-  let s = `<svg viewBox="0 0 200 200" class="wsvg"><circle cx="100" cy="100" r="99" class="w-band"/>`;
-  keys.forEach((k, i) => {
-    const a0 = -90 - step / 2 + i * step + 1.5, a1 = a0 + step - 3, [x, y] = pol(68, (a0 + a1) / 2);
-    s += `<path d="${sector(40, 96, a0, a1)}" class="w-slice w-opt${k === cur ? ' on' : ''}" data-style="${k}"><title>${PEN_STYLES[k]}</title></path>`;
-    s += `<text x="${x}" y="${y}" class="w-olabel" text-anchor="middle" dominant-baseline="central">${PEN_STYLES[k]}</text>`;
-  });
-  s += `<circle cx="100" cy="100" r="38" class="w-disc"/></svg>`;
-  wheel.innerHTML = s + `<button type="button" class="wc" data-view="tool" aria-label="Volver">${svg('back', 24)}</button>`;
-  wcap.innerHTML = `<div class="cap-txt"><strong>Tipo de trazo: ${PEN_STYLES[cur]}</strong><span>${STYLE_DESC[cur]}</span></div>`;
-}
-function renderWheelView(){
-  ({ main:viewMain, tool:viewTool, size:viewSize, color:viewColor, favs:viewFavs, style:viewStyle, alpha:viewAlpha, penset:viewPenSet })[wheelView]();
-  wheel.classList.toggle('colorv', wheelView === 'color');
-  positionWheel();
-}
-function positionWheel(){
-  const bw = wheelBox.offsetWidth, bh = wheelBox.offsetHeight, ws = wheel.offsetWidth;
-  const W = wheelWrap.clientWidth, H = wheelWrap.clientHeight;
-  wheelBox.style.left = clamp(wheelAnchor.x - bw / 2, 16, Math.max(16, W - bw - 16)) + 'px';
-  wheelBox.style.top = clamp(wheelAnchor.y - ws / 2, 16, Math.max(16, H - bh - 16)) + 'px';
-}
-function openWheel(anchorEl, view){
-  const r = anchorEl.getBoundingClientRect();
-  wheelAnchor = { x:r.left + r.width / 2, y:r.top + r.height / 2 };
-  wheelView = view && !(view === 'tool' && noOpts(tool)) ? view : 'main';
-  wheelOpenedAt = performance.now();
-  wheelWrap.hidden = false; renderWheelView();
-}
-function closeWheel(){ wheelWrap.hidden = true; wdrag = null; }
+function closeWheel(){ if (CW) CW.close(); }
 function applyColor(c){
   prefs.tools[tool].color = c; if (kind(tool) === 'pen' || kind(tool) === 'text') pushRecent(c); savePrefs(); renderRail();
-  if (wheelView === 'color') showPicked(c);
-}
-function cycleStyle(){
-  const keys = PEN_CHOICES, cfg = prefs.tools[tool];
-  cfg.style = keys[(keys.indexOf(cfg.style || 'pluma') + 1) % keys.length];
-  savePrefs(); renderRail(); renderWheelView();
-  toast('Tipo de trazo: ' + PEN_STYLES[cfg.style]);
 }
 function togglePreset(){
   const i = presetIndex(), c = prefs.tools[tool];
@@ -3934,91 +3668,15 @@ function togglePreset(){
     if (prefs.presets.length > 8) prefs.presets.length = 8;
     toast('Guardado en bolígrafos favoritos');
   }
-  savePrefs(); renderWheelView();
+  savePrefs();
 }
 function applyPreset(i){
   const p = prefs.presets[i]; if (!p) return;
   const t = kind(tool) === 'pen' ? tool : 'pen1';
   Object.assign(prefs.tools[t], { style:p.style, color:p.color, size:p.size });
-  tool = t; savePrefs(); renderRail(); closeWheel();
+  tool = t; savePrefs(); renderRail();
   toast(`${PEN_STYLES[p.style]} ${fmtSize('pen', p.size)} mm listo`);
 }
-wheelWrap.addEventListener('click', e => {
-  if (e.target === wheelWrap){ if (performance.now() - wheelOpenedAt > 350) closeWheel(); return; }
-  const t = e.target.closest('[data-tool],[data-act],[data-view],[data-color],[data-preset],[data-step],[data-style],[data-emode],[data-alpha],#favBtn'); if (!t) return;
-  const d = t.dataset;
-  if (d.alpha){ prefs.tools.hl.alpha = +d.alpha / 100; savePrefs(); renderRail(); wheelView = 'tool'; renderWheelView(); toast('Intensidad del resaltador: ' + d.alpha + '%'); return; }
-  if (d.style){ prefs.tools[tool].style = d.style; savePrefs(); renderRail(); wheelView = 'tool'; renderWheelView(); }
-  else if (d.emode){ prefs.tools.eraser.mode = d.emode; savePrefs(); renderWheelView(); }
-  else if (d.tool){
-    tool = d.tool; savePrefs(); renderRail(); ecur.hidden = true;
-    if (tool === 'stk' || tool === 'tape'){ closeWheel(); openToolPanel(null); return; }
-    if (noOpts(tool)){ closeWheel(); if (tool === 'select') toast('Desliza el lápiz sobre el texto del PDF para seleccionarlo'); if (tool === 'lasso') toast('Encierra con el lápiz los trazos que quieres mover, cambiar o borrar'); return; }
-    wheelView = 'tool'; renderWheelView();
-  }
-  else if (d.view === 'color' || d.view === 'penset' || d.view === 'more'){ closeWheel(); openToolPanel(null); }
-  else if (d.view){ wheelView = d.view; renderWheelView(); }
-  else if (d.color){ applyColor(d.color); renderWheelView(); }
-  else if (d.preset != null) applyPreset(+d.preset);
-  else if (d.step){ const rg = SIZE_RANGE[kind(tool)]; setSize(prefs.tools[tool].size + (+d.step) * rg.step); savePrefs(); renderRail(); }
-  else if (t.id === 'favBtn') toggleFav();
-  else if (d.act === 'favs'){ wheelView = 'favs'; renderWheelView(); }
-  else if (d.act === 'style') cycleStyle();
-  else if (d.act === 'savepen') togglePreset();
-  else if (d.act){ act(d.act); if (!wheelWrap.hidden) renderWheelView(); }
-});
-/* turning the size dial and dragging on the color wheel */
-function wheelMove(e){
-  const r = wheel.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-  if (wdrag === 'size'){
-    const rg = SIZE_RANGE[kind(tool)];
-    let t = ((Math.atan2(dy, dx) * 180 / Math.PI - DIAL_A0) % 360 + 360) % 360;
-    if (t > DIAL_SW) t = t > DIAL_SW + (360 - DIAL_SW) / 2 ? 0 : DIAL_SW;
-    setSize(rg.min + t / DIAL_SW * (rg.max - rg.min));
-  } else if (wdrag === 'hue'){
-    hsv.h = (Math.atan2(dy, dx) * 180 / Math.PI + 90 + 360) % 360;
-    placeHueKnob(); drawSV(); applyColor(hsv2hex(hsv.h, hsv.s, hsv.v));
-  } else if (wdrag === 'sv'){
-    const cr = $('#sv').getBoundingClientRect();
-    hsv.s = clamp((e.clientX - cr.left) / cr.width, 0, 1); hsv.v = 1 - clamp((e.clientY - cr.top) / cr.height, 0, 1);
-    drawSV(); applyColor(hsv2hex(hsv.h, hsv.s, hsv.v));
-  }
-}
-wheel.addEventListener('pointerdown', e => {
-  if ((wheelView !== 'size' && wheelView !== 'color') || e.target.closest('button')) return;
-  const r = wheel.getBoundingClientRect(), dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) / (r.width / 2);
-  if (wheelView === 'size'){ if (dist < 0.22) return; wdrag = 'size'; }
-  else if (dist > 0.72) wdrag = 'hue';
-  else {
-    const cr = $('#sv').getBoundingClientRect();
-    if (e.clientX < cr.left || e.clientX > cr.right || e.clientY < cr.top || e.clientY > cr.bottom) return;
-    wdrag = 'sv';
-  }
-  e.preventDefault();
-  try { wheel.setPointerCapture(e.pointerId); } catch(_){}
-  wheelMove(e);
-});
-wheel.addEventListener('pointermove', e => { if (wdrag) wheelMove(e); else wheelHover(e); });
-/* like Drawboard: the option under the pen glows with a light-blue arc on the edge of the wheel */
-function wheelHover(e){
-  const hv = wheel.querySelector('#wHov'); if (!hv) return;
-  const r = wheel.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 200 - 100, y = (e.clientY - r.top) / r.height * 200 - 100, d = Math.hypot(x, y);
-  const items = [...wheel.querySelectorAll('.wi[data-ang]')];
-  let it = null;
-  if (d > 42 && d < 104 && items.length){
-    const a = Math.atan2(y, x) * 180 / Math.PI, span = +items[0].dataset.span;
-    it = items.find(b => { let dd = ((a - +b.dataset.ang) % 360 + 540) % 360 - 180; return Math.abs(dd) <= span / 2; });
-  }
-  items.forEach(b => b.classList.toggle('hov', b === it));
-  if (!it){ hv.setAttribute('d', ''); return; }
-  const a0 = +it.dataset.ang, sp = +it.dataset.span / 2 - 4;
-  hv.setAttribute('d', arcPath(91.5, a0 - sp, a0 + sp));
-}
-wheel.addEventListener('pointerleave', () => { const hv = wheel.querySelector('#wHov'); if (hv) hv.setAttribute('d', ''); wheel.querySelectorAll('.wi.hov').forEach(b => b.classList.remove('hov')); });
-const endWheelDrag = () => { if (wdrag === 'size'){ savePrefs(); renderRail(); } wdrag = null; };
-wheel.addEventListener('pointerup', endWheelDrag);
-wheel.addEventListener('pointercancel', endWheelDrag);
-
 /* ---------- color helpers ---------- */
 function hsv2hex(h, s, v){
   const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
@@ -4033,23 +3691,6 @@ function hex2hsv(hex){
   if (d){ if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
   return { h, s:mx ? d / mx : 0, v:mx };
 }
-function drawSV(){
-  const c = $('#sv'); if (!c) return;
-  const ctx = c.getContext('2d'), w = c.width, h = c.height, d = DPR();
-  ctx.fillStyle = `hsl(${hsv.h},100%,50%)`; ctx.fillRect(0, 0, w, h);
-  let g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  const x = hsv.s * w, y = (1 - hsv.v) * h;
-  ctx.lineWidth = 2.5 * d; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 8 * d, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1 * d; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x, y, 9.7 * d, 0, Math.PI * 2); ctx.stroke();
-}
-function updateFavBtn(){
-  const b = $('#favBtn'); if (!b) return;
-  const kd = kind(tool), c = prefs.tools[tool].color;
-  b.textContent = favOf(tool).some(x => sameColor(x, c)) ? 'Quitar de la rueda' : 'Fijar en la rueda';
-}
 function toggleFav(){
   const c = prefs.tools[tool].color, list = favOf(tool);
   const i = list.findIndex(x => sameColor(x, c));
@@ -4060,7 +3701,7 @@ function toggleFav(){
     list.unshift(c); if (list.length > MAX_FAV) list.length = MAX_FAV;
     toast('Color fijado en la rueda');
   }
-  savePrefs(); updateFavBtn();
+  savePrefs();
 }
 
 /* ---------- pages drawer: thumbnails + edit ---------- */
@@ -7079,7 +6720,7 @@ function setFocus(on){
     if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI:'hide' }).catch(() => {});
     if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   } catch(_){}
-  setTimeout(() => { placeFab(); updateVisible(); }, 60);
+  setTimeout(updateVisible, 60);
 }
 $('#focusBtn').addEventListener('click', () => setFocus(true));
 focusOut.addEventListener('click', () => setFocus(false));
@@ -7184,9 +6825,9 @@ function placeToolPanel(){
   tpanel.style.maxHeight = !rail.hidden && dockSide() === 'bottom' ? rail.getBoundingClientRect().top - 18 + 'px' : '';
   const pw = tpanel.offsetWidth, ph = tpanel.offsetHeight;
   if (rail.hidden){
-    const fr = fab.getBoundingClientRect(), cx = fr.left + fr.width / 2;
-    tpanel.style.left = clamp(cx - pw / 2, 8, innerWidth - pw - 8) + 'px';
-    tpanel.style.top = clamp(fr.top - ph - 14 > 70 ? fr.top - ph - 14 : fr.bottom + 14, 70, innerHeight - ph - 12) + 'px';
+    const r = stage.getBoundingClientRect(), m = 100;
+    tpanel.style.left = clamp(prefs.corner % 2 ? r.right - m - pw : r.left + m, 8, innerWidth - pw - 8) + 'px';
+    tpanel.style.top = clamp(prefs.corner > 1 ? r.bottom - ph - 14 : r.top + 14, 8, innerHeight - ph - 12) + 'px';
     return;
   }
   const rr = rail.getBoundingClientRect();
@@ -7478,6 +7119,7 @@ function syncSheet(){
   $('#snap').checked = prefs.snap; $('#finger').checked = prefs.finger; $('#dblTap').checked = !!prefs.dblTap;
   paintStyles();
   document.querySelectorAll('#dockSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dv === prefs.dock)));
+  $('#cornerRow').hidden = prefs.dock !== 'float'; document.querySelectorAll('#cornerSeg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.cn === prefs.corner)));
   renderDriveSettings();
 }
 function openSheet(){ syncSheet(); sheetWrap.hidden = false; }
@@ -7500,6 +7142,7 @@ $('#styleBtn').innerHTML = svg('palette');
 const stylePop = $('#stylePop'), showStyles = v => { stylePop.hidden = !v; $('#styleBtn').setAttribute('aria-expanded', String(v)); if (v){ paintStyles(); stylePop.style.top = $('#styleBtn').getBoundingClientRect().bottom + 8 + 'px'; const c = stylePop.querySelector('[aria-pressed="true"]'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' }); } };
 $('#styleBtn').addEventListener('click', () => showStyles(stylePop.hidden));
 document.addEventListener('pointerdown', e => { if (!stylePop.hidden && !stylePop.contains(e.target) && !e.target.closest('#styleBtn')) showStyles(false); }, true);
+$('#cornerSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; prefs.corner = +b.dataset.cn; savePrefs(); applyDock(); syncSheet(); });
 $('#dockSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   prefs.dock = b.dataset.dv; savePrefs(); applyDock(); syncSheet();
@@ -7542,6 +7185,252 @@ fixPageZoom();
 setAppH(); window.addEventListener('resize', setAppH); if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(() => { setAppH(); layout(); }, 50));
 [300, 1000, 2500].forEach(t => setTimeout(() => { setAppH(); window.dispatchEvent(new Event('resize')); }, t)); window.addEventListener('orientationchange', () => setTimeout(setAppH, 300));
 lastW = viewer.clientWidth;
+/* ---------- corner wheel ----------
+   ring 1: tools, or the types of the chosen tool · ring 2: its options · ring 3: the value (colors, a curved slider or choices) · ring 4: palettes.
+   level 0: only the current tool in the corner · 1: tools · 2: options. Everything is placed with transforms, so turning never rebuilds anything. */
+function makeCorner(){
+  const root = document.createElement('div'); root.className = 'cw'; root.hidden = true; root.setAttribute('role', 'group'); root.setAttribute('aria-label', 'Ruedita de herramientas'); stage.appendChild(root);
+  const TOOLS = ['pen1', 'pen2', 'hl', 'eraser', 'tape', 'lasso', 'stk', 'image', 'text', 'table', 'convert', 'select', 'hand', 'redo', 'settings'];
+  const mod = (a, n) => ((a % n) + n) % n, rad = a => a * Math.PI / 180, A0 = 20, A1 = 70;
+  let lv = 0, R = {}, g = null, S = 1, drag = null, raf = 0, last = 0, mainRot = null, busy = false, shown = tool, lblT = 0, op = {}, slide = null;
+  const side = () => [prefs.corner % 2 ? -1 : 1, prefs.corner > 1 ? -1 : 1];
+  const el = (cls, html, par, tag = 'div') => { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; par.appendChild(e); return e; };
+  const cfg = () => prefs.tools[tool];
+  const tilt = h => `<svg class="dt" viewBox="-9 3 52 52" aria-hidden="true"><g transform="rotate(35 17 29)">${h}</g></svg>`;
+  const band = 'color-mix(in srgb,var(--cwb) 22%,#fff)';
+  const pen = (st, c) => tilt((PEN_TIPS[st] || PEN_TIPS.pluma)(c) + `<rect x="10.500" y="18" width="13" height="40" rx="3" fill="${c}" stroke="rgba(60,40,50,.22)" stroke-width=".8"/><rect x="10.900" y="25" width="12.200" height="9" fill="#fffdf9"/>`);
+  const mark = c => tilt(`<path d="M11 6L23 1V14H11Z" fill="${c}" stroke="rgba(60,40,50,.22)" stroke-width=".8"/><path d="M8 14H26L28 24H6Z" fill="#fffdf9" stroke="rgba(60,40,50,.35)" stroke-width="1"/><rect x="6" y="24" width="22" height="34" rx="3" fill="${c}" stroke="rgba(60,40,50,.22)" stroke-width=".8"/>`);
+  const rubber = cutIt => tilt(`<rect x="6" y="1" width="22" height="26" rx="7" fill="#f3a9bb"/><rect x="5" y="20" width="24" height="38" rx="3" fill="#fffdf9" stroke="rgba(60,40,50,.35)" stroke-width="1"/><rect x="5" y="28" width="24" height="9" fill="var(--cwb)"/>${cutIt ? '<path d="M-6 44H40" stroke="var(--fg)" stroke-width="3" stroke-dasharray="4 4"/>' : ''}`);
+  const roll = (p, c) => `<svg class="dt" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="${c}" stroke="rgba(60,40,50,.22)" stroke-width=".8"/>${TAPE_ART[p] ? `<circle cx="17" cy="17" r="16" fill="url(#dsTp-${p}${tapeInk(c).id})"/>` : ''}</svg>`;
+  const face = t => { const c = prefs.tools[t] || {}; return t === 'pen1' || t === 'pen2' ? pen(c.style || 'pluma', c.color) : t === 'hl' ? (c.style === 'rotulador' ? pen('boligrafo', c.color) : mark(c.color)) : t === 'eraser' ? rubber(c.mode === 'partial') : t === 'tape' ? roll(c.pat || 'liso', c.color) : svg(TOOL_INFO[t] ? TOOL_INFO[t].icon : t, 19); };
+  /* what each tool offers */
+  const num = (key, unit, a, b, step, dec, get, set, pow) => ({ kind:'num', key, unit, a, b, step, dec, pow:pow || 1, get:() => get ? get() : cfg()[key], set:v => { if (set) set(v); else cfg()[key] = v; } });
+  const pct = (key, def, a = 0) => num(key, ' %', a, 100, 1, 0, () => Math.round((cfg()[key] != null ? cfg()[key] : def()) * 100), v => { cfg()[key] = v / 100; });
+  const yes = key => ({ kind:'pick', items:[['no', 'No'], ['si', 'Sí']], cur:() => cfg()[key] ? 'si' : 'no', pick:k => { cfg()[key] = k === 'si'; } });
+  const COLOR = { kind:'color' };
+  function types(){
+    const kd = kind(tool), c = cfg();
+    if (kd === 'pen') return PEN_CHOICES.map(k => [k, pen(k, c.color), PEN_STYLES[k]]);
+    if (kd === 'hl') return [['resaltador', mark(c.color), 'Resaltador'], ['rotulador', pen('boligrafo', c.color), 'Rotulador']];
+    if (kd === 'eraser') return [['stroke', rubber(false), 'Trazo completo'], ['partial', rubber(true), 'Parcial']];
+    if (kd === 'tape') return Object.keys(TAPE_PATS).map(k => [k, roll(k, c.color), TAPE_PATS[k]]);
+    if (kd === 'text' || kd === 'table') return Object.entries(FONTS).map(([k, [l, f]]) => [k, `<span style="font:600 16px ${esc(f)}">Aa</span>`, l]);
+    return [];
+  }
+  const curType = () => { const kd = kind(tool), c = cfg(); return kd === 'pen' ? c.style || 'pluma' : kd === 'hl' ? (c.style === 'rotulador' ? 'rotulador' : 'resaltador') : kd === 'eraser' ? c.mode || 'stroke' : kd === 'tape' ? c.pat || 'liso' : c.ff || 'inter'; };
+  function setType(k){ const kd = kind(tool), c = cfg(); if (kd === 'pen' || kd === 'hl') c.style = k; else if (kd === 'eraser') c.mode = k; else if (kd === 'tape') c.pat = k; else c.ff = k; }
+  function options(){
+    const kd = kind(tool), rg = SIZE_RANGE[kd];
+    if (kd === 'pen'){
+      const o = { Color:COLOR, Grosor:num('size', ' mm', .1, 3, .01, 2, () => cfg().size * PT2MM, v => { cfg().size = +(v / PT2MM).toFixed(4); }, 2), Opacidad:pct('alpha', () => 1, 10), 'Estabilización':pct('stab', () => .3) };
+      if (curType() !== 'estilografo') o['Presión'] = pct('sens', () => prefs.sens);
+      o['Línea'] = { kind:'pick', items:Object.entries(DASHES), cur:() => cfg().dash || 'solid', pick:k => { cfg().dash = k; } };
+      o.Enderezar = yes('straight'); o.Favoritos = { kind:'favs' }; return o;
+    }
+    if (kd === 'hl'){ const o = { Color:COLOR, Grosor:num('size', ' pt', rg.min, rg.max, rg.step, 1) }; if (curType() === 'resaltador') o.Intensidad = pct('alpha', () => .45, 10); o.Enderezar = yes('straight'); return o; }
+    if (kd === 'eraser') return { 'Tamaño':num('size', ' px', rg.min, rg.max, 1, 0), 'Solo resaltado':yes('hlOnly'), 'Limpiar página':{ kind:'pick', items:[['clear', clearArmed ? 'Toca otra vez para borrar todo' : 'Limpiar esta página']], cur:() => clearArmed ? 'clear' : '', pick:() => act('clearpage') } };
+    if (kd === 'tape') return { Color:COLOR, Ancho:num('w', ' pt', 6, 60, 1, 0, () => cfg().w || 16), 'Mostrar o tapar':{ kind:'pick', items:[['show', 'Mostrar todas'], ['hide', 'Tapar todas']], cur:() => '', pick:k => { tapeAll(k === 'show'); toast(k === 'show' ? 'Todas las cintas descubiertas' : 'Todas las cintas tapadas'); } } };
+    if (kd === 'text') return { Color:COLOR, 'Tamaño':num('size', ' pt', rg.min, rg.max, 1, 0) };
+    if (kd === 'table') return { Color:COLOR, Filas:num('rows', '', 1, 30, 1, 0), Columnas:num('cols', '', 1, 10, 1, 0), Letra:num('size', ' pt', rg.min, rg.max, 1, 0), Encabezado:yes('head') };
+    return {};
+  }
+  const curOp = O => O[op[tool]] ? op[tool] : Object.keys(O)[0];
+
+  /* ---- rings ---- */
+  const mctx = document.createElement('canvas').getContext('2d');
+  function wide(t){ mctx.font = '600 12.5px ' + getComputedStyle(document.body).fontFamily; return mctx.measureText(t).width; }
+  function words(L, r, on){ let a = 0; const A = L.map(([key, t]) => { const w = (wide(t) + 26) / r * 180 / Math.PI, e = el('cwi cwo' + (key === on ? ' on' : ''), '', g); e.textContent = t; a += w; return { e, b:a - w / 2, r, key, on:key === on, txt:true }; }); A.tot = a; return A; }
+  function ring(id, r0, r1, items, o = {}){
+    const B = items.map(i => i.b), first = Math.min(...B), end = Math.max(...B), span = end - first, per = items.tot || span + (o.gap || 12), cy = per >= 122, q = { id, r0, r1, items, per, cy, lo:0, hi:0, step:o.step || 0, v:0, to:null, rot:0 };
+    if (!cy){ if (span <= 72) q.lo = q.hi = 45 - (first + end) / 2; else { const m = items[0].txt ? 15 : 11; q.hi = m - first; q.lo = 90 - m - end; } }
+    const f = items.find(i => i.on), r = f ? 45 - f.b : cy ? 11 : q.hi;
+    q.rot = o.rot != null ? o.rot : cy ? snap(q, r) : clamp(r, q.lo, q.hi);
+    R[id] = q; lay(q); return q;
+  }
+  const snap = (q, r) => q.step ? Math.round((r - 11.25) / q.step) * q.step + 11.25 : r;
+  function lay(q){
+    const [sx, sy] = side();
+    for (const i of q.items){
+      let a = i.b + q.rot; if (q.cy) a = mod(a - 45 + q.per / 2, q.per) + 45 - q.per / 2;
+      i.a = a; const off = a < -18 || a > 108; i.e.style.visibility = off ? 'hidden' : ''; if (off) continue;
+      const x = sx * i.r * Math.cos(rad(a)), y = sy * i.r * Math.sin(rad(a));
+      i.e.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)` + (i.txt ? ` rotate(${(Math.atan2(-sx * sy * Math.cos(rad(a)), Math.sin(rad(a))) * 180 / Math.PI).toFixed(2)}deg) translateX(-50%)` : '');
+    }
+  }
+  function frame(ts){
+    raf = 0; const dt = Math.min(32, ts - (last || ts)) || 16; last = ts; let go = false;
+    for (const id in R){
+      const q = R[id]; if (drag && drag.q === q) continue;
+      if (q.to == null && q.v){
+        q.rot += q.v * dt; q.v *= Math.pow(.9955, dt);
+        if (!q.cy && (q.rot < q.lo || q.rot > q.hi)){ q.to = clamp(q.rot, q.lo, q.hi); q.v = 0; }
+        else if (Math.abs(q.v) <= (q.step ? .05 : .012)){ q.v = 0; if (q.step && q.cy) q.to = snap(q, q.rot); }
+        lay(q); go = true;
+      }
+      if (q.to != null){ const d = q.to - q.rot; if (Math.abs(d) < .05){ q.rot = q.to; q.to = null; } else { q.rot += d * (1 - Math.pow(.986, dt)); go = true; } lay(q); }
+    }
+    if (go) raf = requestAnimationFrame(frame); else last = 0;
+  }
+  const kick = () => { if (!raf){ last = 0; raf = requestAnimationFrame(frame); } };
+
+  /* ---- drawing ---- */
+  const radius = () => (lv === 0 ? 62 : lv === 1 ? 112 : curKind() === 'color' ? 232 : 204) * S;
+  function curKind(){ const O = options(); return O[curOp(O)].kind; }
+  function build(anim, keep){
+    const old = R; if (old.main && old.main.lv === 1) mainRot = old.main.rot;
+    R = {}; slide = null; root.querySelectorAll('.cwg,.cwu').forEach(e => e.remove());
+    const [sx, sy] = side(), w = stage.clientWidth, h = stage.clientHeight;
+    S = clamp(Math.min(w - 40, h - 40) / 234, .9, 1.35); shown = tool;
+    g = el('cwg' + (anim ? ' in' : ''), '', root); g.style.left = (sx < 0 ? w : 0) + 'px'; g.style.top = (sy < 0 ? h : 0) + 'px'; g.style.transform = `scale(${S})`;
+    const disc = (r, bg, line, big) => { const e = el('cwd' + (big ? ' big' : ''), '', g); e.style.cssText = `width:${2 * r}px;height:${2 * r}px;left:${-r}px;top:${-r}px;background:${bg};${line ? 'border:1px solid color-mix(in srgb,var(--cwb) 40%,var(--line))' : ''}`; };
+    const soft = p => `color-mix(in srgb,var(--cwb) ${p}%,var(--surface))`, stripe = d => `repeating-conic-gradient(var(--cwb) 0 ${d}deg,${soft(12)} ${d}deg ${2 * d}deg)`;
+    let O = null, o = null;
+    if (lv === 2){ O = options(); const k = curOp(O); op[tool] = k; o = O[k]; const c = o.kind === 'color'; disc(c ? 232 : 204, c ? soft(24) : 'var(--surface)', 1, 1); if (c) disc(201, 'var(--surface)', 1); disc(139, soft(12), 1); }
+    if (lv){ disc(112, stripe(4), 0, lv === 1); disc(107, soft(32)); } else disc(62, stripe(6), 0, 1);
+    if (lv === 1) ring('main', 58, 112, TOOLS.map((t, i) => ({ e:el('cwi cwk' + (t === tool ? ' on' : ''), face(t), g), b:i * 22.5, r:83, key:t, on:t === tool })), { step:22.5, gap:22.5, rot:mainRot != null ? mainRot : TOOLS.indexOf(tool) < 4 ? 11.25 : null });
+    if (lv === 2){
+      const cur = curType(), rot = id => keep && old[id] ? old[id].rot : null;
+      ring('main', 58, 112, types().map(([k, h2], i) => ({ e:el('cwi cwk' + (k === cur ? ' on' : ''), h2, g), b:i * 22.5, r:83, key:k, on:k === cur })), { step:22.5, gap:22.5, rot:rot('main') });
+      ring('opt', 112, 139, words(Object.keys(O).map(k => [k, k]), 125, op[tool]), { rot:rot('opt') });
+      value(o, rot);
+    }
+    if (R.main) R.main.lv = lv;
+    const hb = el('cwh', `<span style="${sx < 0 ? 'right' : 'left'}:calc(50% + 3px);${sy < 0 ? 'bottom' : 'top'}:calc(50% + 3px)">${lv === 0 ? (DRAWN.includes(tool) ? face(tool) : svg(TOOL_INFO[tool].icon, 26)) : svg(lv === 2 ? 'back' : 'close', 22)}</span>`, g, 'button');
+    hb.type = 'button'; hb.setAttribute('aria-expanded', String(lv > 0)); hb.setAttribute('aria-label', lv === 0 ? 'Abrir la ruedita. Herramienta: ' + toolName(tool) : lv === 2 ? 'Volver a las herramientas' : 'Guardar la ruedita');
+    hb.addEventListener('click', () => { if (performance.now() - palm < 400) return; lv = lv === 2 ? 1 : lv ? 0 : 1; if (lv === 1) mainRot = null; closeToolPanel(); build(true); if (lv !== 1) hideLabel(); });
+    const u = el('cwu', svg('undo', 21), root, 'button'); u.type = 'button'; u.setAttribute('aria-label', 'Deshacer'); u.title = 'Deshacer'; u.disabled = !(doc && doc.undo.length);
+    u.style[sx < 0 ? 'right' : 'left'] = '10px'; u.style[sy < 0 ? 'bottom' : 'top'] = radius() + 12 + 'px'; u.addEventListener('click', () => { if (performance.now() - palm >= 400) act('undo'); });
+  }
+  function value(o, rot){
+    if (o.kind === 'color'){
+      const tabs = [['fav', 'Mis colores']].concat(mainPals().map(p => [p.id, p.name])); let tab = prefs.cpTab.cw; if (!tabs.some(t => t[0] === tab)) tab = 'fav';
+      const L = tab === 'fav' ? favOf(tool) : (palById(tab) || { colors:[] }).colors, two = L.length > 8, n = two ? Math.ceil(L.length / 2) : L.length;
+      if (L.length) ring('val', 139, 201, L.map((c, i) => { const e = el('cwi cwc' + (sameColor(c, cfg().color) ? ' on' : ''), '', g); e.style.background = c; return { e, b:(two && i >= n ? i - n + .5 : i) * 10.4, r:two ? (i < n ? 184 : 154) : 169, key:c, on:sameColor(c, cfg().color) }; }), { gap:10.4 });
+      const mine = favOf(tool).some(c => sameColor(c, cfg().color));
+      ring('pal', 201, 234, words(tabs.concat([['+new', '+ Color nuevo'], ['+fav', mine ? 'Quitar de Mis colores' : 'Guardar en Mis colores'], ['+man', 'Editar paletas']]), 216, tab), { rot:rot('pal') });
+    } else if (o.kind === 'num') slider(o);
+    else if (o.kind === 'favs'){
+      const I = words([['+save', presetIndex() >= 0 ? 'Quitar este' : 'Guardar este']], 169, ''); let a = I.tot + 4;
+      prefs.presets.forEach((p, i) => { const e = el('cwi cwk' + (i === presetIndex() ? ' on' : ''), pen(p.style, p.color), g); e.style.background = band; I.push({ e, b:a + 6, r:169, key:'p' + i, on:false }); a += 13; });
+      I.tot = a + 4; ring('val', 139, 204, I);
+    } else ring('val', 139, 204, words(o.items, 169, o.cur()));
+  }
+  const pt = (r, a) => { const [sx, sy] = side(); return [sx * r * Math.cos(rad(a)), sy * r * Math.sin(rad(a))]; };
+  const wedge = u => { const a = [], b = []; for (let i = 0; i <= 24; i++){ const f = i / 24 * u, q = A0 + (A1 - A0) * f, t = 1 + f * 7; a.push(pt(170 + t, q).map(r2).join(' ')); b.unshift(pt(170 - t, q).map(r2).join(' ')); } return 'M' + a.concat(b).join('L') + 'Z'; };
+  function slider(o){
+    const s = el('', `<svg width="480" height="480" viewBox="-240 -240 480 480" style="position:absolute;left:-240px;top:-240px;pointer-events:none" aria-hidden="true"><path d="${wedge(1)}" fill="color-mix(in srgb,var(--cwb) 30%,var(--surface))"/><path class="b"/><circle r="13" fill="var(--surface)" stroke="var(--cwb)" stroke-width="3"/></svg>`, g);
+    [['minus', 9], ['plus', 81]].forEach(([n, a]) => { const e = el('cwi cwk', svg(n, 18), g), q = pt(170, a); e.style.transform = `translate(${q[0]}px,${q[1]}px)`; e.style.background = 'color-mix(in srgb,var(--cwb) 24%,var(--surface))'; });
+    slide = { o, s, v:el('cwv', '', g) }; paintSlide();
+  }
+  function paintSlide(){
+    const { o, s, v } = slide, val = clamp(o.get(), o.a, o.b), f = Math.pow((val - o.a) / (o.b - o.a), 1 / o.pow), a = A0 + (A1 - A0) * f, p = pt(170, a), w = pt(222, a), b = s.querySelector('.b'), k = s.querySelector('circle');
+    b.setAttribute('d', wedge(Math.max(.01, f))); b.setAttribute('fill', cfg().color || 'var(--cwb)'); k.setAttribute('cx', p[0]); k.setAttribute('cy', p[1]);
+    v.textContent = val.toFixed(o.dec) + o.unit; v.style.transform = `translate(${w[0]}px,${w[1]}px) translate(-50%,-50%)`; label(true);
+  }
+  function setNum(v){ const o = slide.o; o.set(+clamp(Math.round(v / o.step) * o.step, o.a, o.b).toFixed(o.dec)); paintSlide(); }
+  const setSlide = a => { const o = slide.o; setNum(o.a + Math.pow(clamp((a - A0) / (A1 - A0), 0, 1), o.pow) * (o.b - o.a)); };
+
+  /* ---- the label with washi tape: how the stroke will look; leaves by itself ---- */
+  function hideLabel(){ clearTimeout(lblT); const e = root.querySelector('.cwl'); if (e) e.remove(); }
+  function label(hold){
+    let e = root.querySelector('.cwl'); if (!e) e = el('cwl', '', root);
+    const [sx, sy] = side(), kd = kind(tool), c = cfg(), O = options(), k = curOp(O), o = O[k], ty = types().find(t => t[0] === curType());
+    e.style.cssText = `${sx < 0 ? 'left' : 'right'}:14px;${sy < 0 ? 'top' : 'bottom'}:14px`; e.classList.remove('off');
+    const val = o.kind === 'num' ? `${k}: ${clamp(o.get(), o.a, o.b).toFixed(o.dec)}${o.unit}` : kd === 'pen' ? fmtSize('pen', c.size) + ' mm' : kd === 'hl' ? fmtSize('hl', c.size) + ' pt' : kd === 'tape' ? (c.w || 16) + ' pt' : '';
+    const pic = kd === 'pen' || kd === 'hl' ? sampleStroke() : kd === 'tape' ? tapeSwatch(c.color, c.pat || 'liso') : kd === 'eraser' ? `<svg viewBox="0 0 150 46" aria-hidden="true"><circle cx="75" cy="23" r="${Math.min(22, c.size / 2)}" fill="none" stroke="currentColor" stroke-width="1.500"/></svg>` : `<div style="font:600 ${Math.min(30, (c.size || 14) * 1.3)}px/46px ${esc(fontFam(c.ff))};color:${kd === 'table' ? 'inherit' : c.color};height:46px">Así se ve</div>`;
+    e.innerHTML = `<strong>${esc(kd === 'pen' ? toolName(tool) : ty ? ty[2] : toolName(tool))}</strong><small>${esc(val)}</small>${pic}`;
+    clearTimeout(lblT); if (!(hold && drag)) lblT = setTimeout(() => { e.classList.add('off'); lblT = setTimeout(hideLabel, 300); }, 2000);
+  }
+
+  /* ---- choosing ---- */
+  /* the chosen word glides to the middle */
+  function center(id){ const q = R[id], i = q && q.items.find(z => z.on); if (!i) return; q.to = q.cy ? q.rot + 45 - i.a : clamp(45 - i.b, q.lo, q.hi); kick(); }
+  const quiet = f => { busy = true; try { f(); } finally { busy = false; } };
+  const stay = () => { quiet(() => { savePrefs(); renderRail(); }); build(false, true); label(); };
+  function pick(q, i){
+    if (q.id === 'main' && lv === 1){
+      const t = i.key;
+      if (t === 'image' || t === 'redo' || t === 'settings'){ act(t); return; }
+      quiet(() => setTool(t));
+      if (t === 'stk'){ lv = 0; build(true); hideLabel(); openToolPanel(null); return; }
+      if (noOpts(t)){ lv = 1; build(); if (t === 'select') toast('Desliza el lápiz sobre el texto del PDF para seleccionarlo'); if (t === 'lasso') toast('Encierra con el lápiz los trazos que quieres mover, cambiar o borrar'); return; }
+      delete op[t]; lv = 2; build(true); label(); return;
+    }
+    if (q.id === 'main'){ setType(i.key); stay(); return; }
+    if (q.id === 'opt'){ op[tool] = i.key; clearArmed = false; build(false, true); center('opt'); label(); return; }
+    if (q.id === 'pal'){
+      if (i.key === '+new'){ openColorNew('cw', favKeyOf(tool), cfg().color); return; }
+      if (i.key === '+man'){ openPalManager(); return; }
+      if (i.key === '+fav'){ const L = favOf(tool), n = L.findIndex(c => sameColor(c, cfg().color)); if (n >= 0){ L.splice(n, 1); toast('Color quitado de Mis colores'); } else { L.unshift(cfg().color); if (L.length > 24) L.length = 24; toast('Color guardado en Mis colores'); } savePrefs(); build(false, true); return; }
+      prefs.cpTab.cw = i.key; savePrefs(); build(false, true); center('pal'); return;
+    }
+    const O = options(), o = O[curOp(O)];
+    if (o.kind === 'color'){ quiet(() => applyColor(i.key)); q.items.forEach(z => z.e.classList.toggle('on', z === i)); const T = types(); R.main.items.forEach((m, n) => { m.e.innerHTML = T[n][1]; }); label(); return; }
+    if (o.kind === 'favs'){ if (i.key === '+save') togglePreset(); else quiet(() => applyPreset(+i.key.slice(1))); stay(); return; }
+    o.pick(i.key); if (lv) stay();
+  }
+  function near(q, a, r){
+    const x = r * Math.cos(rad(a)), y = r * Math.sin(rad(a)); let b = null, m = 1e9;
+    for (const i of q.items){
+      if (i.e.style.visibility === 'hidden') continue;
+      let d = Math.hypot(i.r * Math.cos(rad(i.a)) - x, i.r * Math.sin(rad(i.a)) - y); if (i.txt) d = Math.max(0, d - i.e.offsetWidth / 2) + 1e-3 * d;
+      if (d < m){ m = d; b = i; }
+    }
+    return m < 22 ? b : null;
+  }
+
+  /* ---- turning and tapping ---- */
+  let palm = -1e9;
+  const at = e => { const r = stage.getBoundingClientRect(), [sx, sy] = side(), dx = sx * (e.clientX - (sx < 0 ? r.right : r.left)), dy = sy * (e.clientY - (sy < 0 ? r.bottom : r.top)); return [Math.atan2(dy, dx) * 180 / Math.PI, Math.hypot(dx, dy) / S]; };
+  /* a palm resting on the wheel while the pen writes must do nothing */
+  root.addEventListener('pointerdown', e => { if (active || (e.pointerType === 'touch' && performance.now() - lastPenT < 350)){ palm = performance.now(); e.stopPropagation(); e.preventDefault(); } }, true);
+  root.addEventListener('pointerdown', e => {
+    if (drag || !e.target.classList.contains('cwd')) return;
+    e.preventDefault(); const [a, r] = at(e);
+    if (slide && r >= 139){
+      try { root.setPointerCapture(e.pointerId); } catch(_){}
+      if (a < 14.5 || a > 75.5){ setNum(slide.o.get() + (a < 45 ? -1 : 1) * slide.o.step); quiet(() => { savePrefs(); renderRail(); }); return; }
+      drag = { id:e.pointerId, slide:true }; setSlide(a); return;
+    }
+    const q = Object.values(R).find(z => r >= z.r0 && r < z.r1); if (!q) return;
+    try { root.setPointerCapture(e.pointerId); } catch(_){}
+    const moving = Math.abs(q.v) > .05; q.v = 0; q.to = null;
+    drag = { id:e.pointerId, q, a, a0:a, r, x:e.clientX, y:e.clientY, far:moving ? 9 : 0, h:[[e.timeStamp, q.rot]] };
+  });
+  root.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const [a] = at(e); if (drag.slide){ setSlide(a); return; }
+    const q = drag.q; let d = mod(a - drag.a + 180, 360) - 180; drag.a = a; drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
+    if (!q.cy && (q.rot + d < q.lo || q.rot + d > q.hi)) d *= .35;
+    q.rot += d; drag.h.push([e.timeStamp, q.rot]); if (drag.h.length > 6) drag.h.shift(); lay(q);
+  });
+  const up = e => {
+    if (!drag || drag.id !== e.pointerId) return; const d = drag, q = d.q; drag = null;
+    if (d.slide){ quiet(() => { savePrefs(); renderRail(); }); if (R.main){ const T = types(); R.main.items.forEach((m, n) => { m.e.innerHTML = T[n][1]; }); } label(); return; }
+    if (d.far < 8){ if (q.step && q.cy) q.to = snap(q, q.rot); const i = e.type === 'pointerup' && near(q, d.a0, d.r); if (i) pick(q, i); kick(); return; }
+    const h = d.h.filter(z => e.timeStamp - z[0] < 110); if (h.length > 1 && h[h.length - 1][0] > h[0][0]) q.v = clamp((h[h.length - 1][1] - h[0][1]) / (h[h.length - 1][0] - h[0][0]), -1.2, 1.2);
+    if (!q.cy && (q.rot < q.lo || q.rot > q.hi)){ q.v = 0; q.to = clamp(q.rot, q.lo, q.hi); } else if (Math.abs(q.v) < .06){ q.v = 0; if (q.step && q.cy) q.to = snap(q, q.rot); }
+    kick();
+  };
+  root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
+  /* touching the sheet folds it; the event goes on, so that same stroke already writes */
+  window.addEventListener('pointerdown', e => { if (lv && !root.hidden && viewer.contains(e.target)) api.close(); }, true);
+  const api = {
+    show(v){ root.hidden = !v; if (v) build(); else { lv = 0; hideLabel(); } },
+    close(){ if (!lv) return; lv = 0; drag = null; hideLabel(); if (!root.hidden) build(); },
+    resize(){ if (!root.hidden && stage.clientWidth) build(false, true); },
+    /* tool, color or undo changed somewhere else (S Pen button, keyboard, a card) */
+    sync(){
+      if (root.hidden || busy || !g) return;
+      const u = root.querySelector('.cwu'); if (u) u.disabled = !(doc && doc.undo.length);
+      if (lv === 0){ const h = root.querySelector('.cwh span'); const n = DRAWN.includes(tool) ? face(tool) : svg(TOOL_INFO[tool].icon, 26); if (h && h._n !== n){ h.innerHTML = n; h._n = n; } }
+      else if (shown !== tool){ lv = 1; hideLabel(); build(); }
+    }
+  };
+  cpHooks.cw = { pick:c => { quiet(() => applyColor(c)); if (lv === 2) build(false, true); label(); }, rerender:() => { if (lv === 2) build(false, true); }, visible:() => lv === 2 };
+  return api;
+}
+CW = makeCorner();
 applyDock();
 if (!prefs.seeded){
   if (!lib.some(e => e.key === 'muestra')) lib.push({ key:'muestra', name:'Hoja de prueba', kind:'sample', pages:2, created:Date.now(), opened:Date.now() });
