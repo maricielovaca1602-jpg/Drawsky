@@ -53,6 +53,36 @@
   --box:#f0e5d0; --boxd:#e4d5ba; --boxl:#c9b691; --boxt:#6b5236;
   --shadow:0 6px 20px rgba(90,65,35,.12); color-scheme:light;
 }
+/* Purple looks: soft, on cream */
+:root[data-theme="lavanda"]{
+  --bg:#fbf7f1; --surface:#fffdfb; --surface-2:#f5effb; --line:#e4d8f0; --fg:#3b2a4d; --muted:#6d5c80; --accent:#7a55ab; --accent-ink:#ffffff; --btn:#cdb4ee; --btn-ink:#3b2a4d;
+  --sel-bg:#cdb4ee; --sel-ink:#3b2a4d; --sel-line:transparent; --sun:#c77f35; --danger:#b8324a; --desk:#ede5f5; --scrim:color-mix(in srgb,#fbf7f1 72%,transparent);
+  --wband:#5b4380; --wdisc:#41305e; --wacc:#e9d6ff; --box:#efe6fa; --boxd:#dccbf3; --boxl:#c3abe2; --boxt:#3b2a4d;
+  --g1:#ffffff; --g2:#e0cff6; --g3:#cdb4ee; --g3t:#3b2a4d; --gt:#3b2a4d; --gl:#c3abe2; --ring:#a884db;
+  --shadow:0 6px 20px color-mix(in srgb,#3b2a4d 13%,transparent); color-scheme:light;
+}
+:root[data-theme="violeta"]{
+  --bg:#fbf7f1; --surface:#fffdfb; --surface-2:#f4eefa; --line:#dfd0ec; --fg:#36264a; --muted:#6a597c; --accent:#7b56a1; --accent-ink:#ffffff; --btn:#8560ab; --btn-ink:#ffffff;
+  --sel-bg:#8560ab; --sel-ink:#ffffff; --sel-line:transparent; --sun:#c77f35; --danger:#b8324a; --desk:#e9dff2; --scrim:color-mix(in srgb,#fbf7f1 72%,transparent);
+  --wband:#54397a; --wdisc:#3b2857; --wacc:#e9d6ff; --box:#ede3f7; --boxd:#d3bee8; --boxl:#b69bd2; --boxt:#36264a;
+  --g1:#ffffff; --g2:#d0bae6; --g3:#8560ab; --g3t:#ffffff; --gt:#36264a; --gl:#b69bd2; --ring:#8560ab;
+  --shadow:0 6px 20px color-mix(in srgb,#36264a 13%,transparent); color-scheme:light;
+}
+:root[data-theme="orquidea"]{
+  --bg:#fcf6f2; --surface:#fffdfb; --surface-2:#fbeff6; --line:#efd6e7; --fg:#482540; --muted:#7b5a72; --accent:#9c4c83; --accent-ink:#ffffff; --btn:#a8578f; --btn-ink:#ffffff;
+  --sel-bg:#a8578f; --sel-ink:#ffffff; --sel-line:transparent; --sun:#c77f35; --danger:#b8324a; --desk:#f5e3ee; --scrim:color-mix(in srgb,#fcf6f2 72%,transparent);
+  --wband:#7a3d68; --wdisc:#57294a; --wacc:#e9d6ff; --box:#f8e4f1; --boxd:#ebc4df; --boxl:#d49fc3; --boxt:#482540;
+  --g1:#ffffff; --g2:#eec8e2; --g3:#a8578f; --g3t:#ffffff; --gt:#482540; --gl:#d49fc3; --ring:#c873ae;
+  --shadow:0 6px 20px color-mix(in srgb,#482540 13%,transparent); color-scheme:light;
+}
+:root:is([data-theme="lavanda"],[data-theme="violeta"],[data-theme="orquidea"]) :is(.btn,.icon-btn){border-radius:15px}
+:root:is([data-theme="lavanda"],[data-theme="violeta"],[data-theme="orquidea"]) .sheet{border-radius:26px}
+/* bar to choose the look */
+.stylebar{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.stylebar button{flex:none;width:68px;border:0;background:none;border-radius:14px;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--fg)}
+.stylebar i{width:42px;height:42px;border-radius:50%;box-sizing:border-box;border:1px solid rgba(60,45,70,.22);background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.stylebar button[aria-pressed="true"]{background:var(--surface-2)}.stylebar button[aria-pressed="true"] i{outline:2.5px solid var(--accent);outline-offset:2px}
+.stylepop{position:fixed;z-index:36;right:10px;max-width:calc(100vw - 20px);box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:7px}
 html,body{height:100%;touch-action:pan-x pan-y;overflow:hidden;max-width:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--font-ui);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -125,7 +155,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .scrub-th{position:absolute;right:0;top:0;height:30px;min-width:34px;padding:0 9px;box-sizing:border-box;border:0;border-radius:99px;pointer-events:auto;touch-action:none;
   background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--fg);font:700 12.5px/30px var(--font);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;
   box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 1px var(--line);-webkit-tap-highlight-color:transparent;outline:0;user-select:none;-webkit-user-select:none;backdrop-filter:blur(6px)}
-.scrub.drag .scrub-th{background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.scrub.drag .scrub-th{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .scrub.thumbs-s{top:120px;right:6px}
 .app.focus>.top,.app.focus>.tabs,.app.focus>.bottom{display:none}
 .focus-out{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;z-index:24;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--fg);display:grid;place-items:center;box-shadow:var(--shadow);backdrop-filter:blur(6px)}
@@ -141,7 +171,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .doc-meta{font-size:12px;color:var(--muted)}
 .actions{display:flex;gap:8px;align-items:center;flex:none}
 .btn{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:600;font-size:14px}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.primary{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));border-color:transparent}
 .btn.danger{color:var(--danger)}
 .btn.danger.armed{background:var(--danger);color:#fff;border-color:transparent}
 .btn[aria-disabled="true"]{opacity:.65;cursor:default}
@@ -220,7 +250,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .note-pin{position:absolute;transform:translate(0,-100%);pointer-events:auto;min-width:26px;height:26px;padding:0 7px;border-radius:9px 9px 9px 2px;background:#ffd43b;color:#1b2740;border:1.5px solid #1b2740;font:700 12.5px/23px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);touch-action:manipulation}
 .note-pin.empty{background:#fff3bf}
 .note-chip{position:fixed;z-index:9;display:inline-flex;gap:4px;padding:4px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
-.note-chip button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13.5px}
+.note-chip button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:0;background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));font-weight:700;font-size:13.5px}
 .note-chip button+button{background:transparent;color:var(--fg)}
 .ntext{width:100%;box-sizing:border-box;min-height:120px;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--fg);padding:12px;font:inherit;font-size:15px;line-height:1.45}
 .nimgs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
@@ -228,7 +258,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .nimgs figure{position:relative;margin:0;width:120px;height:120px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2)}
 .nimgs img{width:100%;height:100%;object-fit:cover;display:block}
 .nimgs .nx{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;padding:0}
-#noteBtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#noteBtn[aria-pressed="true"]{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink))}
 .findbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);width:min(520px,calc(100% - 24px));box-sizing:border-box}
 .findbar input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;outline:none;height:36px}
 .findbar #findCount{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -254,7 +284,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .tbh::before{content:"";position:absolute;background:#fff;border:1.5px solid #3d8bfd;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .tbh.v::before{left:4px;top:0;width:8px;height:20px}.tbh.h::before{top:4px;left:0;height:8px;width:20px}
 .tbh.on::after{background:#3d8bfd}
-.tbbar .ok{background:var(--accent);color:var(--accent-ink);border-radius:10px}
+.tbbar .ok{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));border-radius:10px}
 .tbdot{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);display:inline-block}
 .fontchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .fontchips button{border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:10px;padding:6px 10px;font-size:15px;line-height:1.1}
@@ -305,7 +335,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .selbox{position:absolute;background:rgba(27,123,211,.28);border-radius:2px;pointer-events:none;z-index:2}
 .selmenu{position:fixed;z-index:9;display:flex;gap:2px;padding:4px;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .selmenu button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--fg);font-weight:600;font-size:13.5px}
-.selmenu button:first-child{background:var(--accent);color:var(--accent-ink)}
+.selmenu button:first-child{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink))}
 .lassomenu{flex-wrap:wrap;max-width:calc(100vw - 16px);justify-content:center;align-items:center}
 .lassomenu button[data-l]{flex-direction:column;gap:1px;height:48px;padding:0 9px;font-size:11px;background:transparent;color:var(--fg)}
 .lassobox.locked{border-style:dashed}
@@ -579,7 +609,7 @@ input[type=range]{accent-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cb{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:600}
 .cb small{font-weight:500;color:var(--muted);font-size:11.5px}
-.cb[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.cb[aria-pressed="true"]{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));border-color:transparent}
 .cb[aria-pressed="true"] small{color:inherit;opacity:.8}
 .fields{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .field{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);font-weight:600;flex:1;min-width:110px}
@@ -610,7 +640,7 @@ input[type=range]{accent-color:var(--accent)}
 .h-nav em{font-style:normal;font-size:10.5px;font-weight:600;padding:2px 6px;border-radius:99px;background:var(--line);color:var(--muted)}
 .h-nav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av{position:relative;overflow:hidden}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.h-nav .av,.acc .av{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;font-weight:700}
+.h-nav .av,.acc .av{flex:none;width:22px;height:22px;border-radius:50%;background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));display:grid;place-items:center;font-size:12px;font-weight:700}
 .h-nav.warn{color:#e8a33d}
 .pend{color:#e8a33d;font-weight:600}
 .acc-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -622,7 +652,7 @@ input[type=range]{accent-color:var(--accent)}
 .acc .btn{height:34px;padding:0 12px;font-size:13px}
 .acc-pick{display:flex;flex-direction:column;gap:8px;padding:14px 0}
 .acc-pick button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:var(--surface-2);border-radius:12px;padding:12px 14px;font-weight:600}
-.acc-pick button .av{width:32px;height:32px;font-size:14px;flex:none;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
+.acc-pick button .av{width:32px;height:32px;font-size:14px;flex:none;border-radius:50%;background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));display:grid;place-items:center;font-weight:700}
 .acc-pick button span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .h-main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .h-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px}
@@ -705,6 +735,7 @@ input[type=range]{accent-color:var(--accent)}
     <div class="actions">
       <button class="btn" id="driveBtn" type="button"><span id="icDrive"></span><span class="lbl" id="driveLbl">Drive</span><em id="driveSt" hidden></em></button>
       <button class="btn primary" id="newBtn" type="button" aria-label="Nuevo"><span id="icNew"></span><span class="lbl">Nuevo</span></button>
+      <button class="icon-btn" id="styleBtn" type="button" aria-label="Cambiar estilo" title="Cambiar estilo" aria-expanded="false"></button>
       <button class="icon-btn" id="setBtn" type="button" aria-label="Ajustes"></button>
     </div>
     <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
@@ -750,6 +781,7 @@ input[type=range]{accent-color:var(--accent)}
   </footer>
 </div>
 
+<div class="stylepop" id="stylePop" hidden><div class="stylebar" data-stylebar role="group" aria-label="Estilo de DrawSky"></div></div>
 <div class="ecur" id="ecur" hidden></div>
 <div class="menu nmenu" id="addMenu" hidden>
   <button type="button" data-m="nb"><span id="icM2"></span><b>Cuaderno en blanco</b><small>Hojas lisas, rayadas, cuadriculadas o Cornell</small></button>
@@ -806,14 +838,9 @@ input[type=range]{accent-color:var(--accent)}
         <button type="button" data-dv="right">Derecha</button>
       </div>
     </div>
-    <div class="row">
+    <div class="group">
       <div class="lab">Estilo</div>
-      <div class="seg" id="themeSeg">
-        <button type="button" data-tv="system">Sistema</button>
-        <button type="button" data-tv="light">Celeste</button>
-        <button type="button" data-tv="beige">Beige</button>
-        <button type="button" data-tv="dark">Oscuro</button>
-      </div>
+      <div class="stylebar" data-stylebar role="group" aria-label="Estilo de DrawSky"></div>
     </div>
     <div class="row">
       <div><div class="lab">Guía de DrawSky</div><p class="hint">Todas las funciones explicadas, con trucos para estudiar.</p></div>
@@ -852,7 +879,7 @@ input[type=range]{accent-color:var(--accent)}
       <button class="btn" type="button" id="freeSpace">Liberar espacio</button>
     </div>
     <div class="group">
-      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 23-dic-2026 (61)</small></div>
+      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 23-dic-2026 (62)</small></div>
       <p class="hint">Los archivos de Drive se guardan dentro del mismo PDF: tus trazos se ven en Drive desde el celular o la computadora, y en DrawSky siguen siendo editables. Sin internet puedes seguir escribiendo en los archivos que ya abriste; se suben solos cuando vuelve la conexión. Si alguien cambió el archivo en otro lugar, DrawSky guarda tus trazos como copia para no pisar nada. Los cuadernos y PDFs de la tableta se suben con "Subir a Drive" a una carpeta llamada DrawSky.</p>
     </div>
   </section>
@@ -7306,7 +7333,7 @@ const sheetWrap = $('#sheetWrap');
 function syncSheet(){
   $('#sens').value = Math.round(prefs.sens * 100); $('#sensOut').textContent = Math.round(prefs.sens * 100) + '%';
   $('#snap').checked = prefs.snap; $('#finger').checked = prefs.finger; $('#dblTap').checked = !!prefs.dblTap;
-  document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tv === prefs.theme)));
+  paintStyles();
   document.querySelectorAll('#dockSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dv === prefs.dock)));
   renderDriveSettings();
 }
@@ -7319,10 +7346,17 @@ $('#sens').addEventListener('input', e => { prefs.sens = +e.target.value / 100; 
 $('#snap').addEventListener('change', e => { prefs.snap = e.target.checked; savePrefs(); });
 $('#finger').addEventListener('change', e => { prefs.finger = e.target.checked; savePrefs(); });
 $('#dblTap').addEventListener('change', e => { prefs.dblTap = e.target.checked; savePrefs(); });
-$('#themeSeg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  prefs.theme = b.dataset.tv; savePrefs(); applyTheme(); syncSheet();
+/* the same bar lives in Ajustes and under the palette button of the top bar */
+const STYLES = [['beige', 'Beige', '#f7f4ee', '#80624a'], ['lavanda', 'Lavanda', '#fbf7f1', '#cdb4ee'], ['violeta', 'Violeta', '#fbf7f1', '#8560ab'], ['orquidea', 'Orquídea', '#fcf6f2', '#a8578f'], ['light', 'Celeste', '#e8eef6', '#1b7bd3'], ['dark', 'Oscuro', '#0b0b0c', '#b3dcee'], ['system', 'Sistema', '#e8eef6', '#0b0b0c']];
+function paintStyles(){ document.querySelectorAll('[data-stylebar] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tv === prefs.theme))); }
+document.querySelectorAll('[data-stylebar]').forEach(d => {
+  d.innerHTML = STYLES.map(([k, l, a, b]) => `<button type="button" data-tv="${k}"><i style="--a:${a};--b:${b}"></i>${l}</button>`).join('');
+  d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; prefs.theme = b.dataset.tv; savePrefs(); applyTheme(); paintStyles(); });
 });
+$('#styleBtn').innerHTML = svg('palette');
+const stylePop = $('#stylePop'), showStyles = v => { stylePop.hidden = !v; $('#styleBtn').setAttribute('aria-expanded', String(v)); if (v){ paintStyles(); stylePop.style.top = $('#styleBtn').getBoundingClientRect().bottom + 8 + 'px'; const c = stylePop.querySelector('[aria-pressed="true"]'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' }); } };
+$('#styleBtn').addEventListener('click', () => showStyles(stylePop.hidden));
+document.addEventListener('pointerdown', e => { if (!stylePop.hidden && !stylePop.contains(e.target) && !e.target.closest('#styleBtn')) showStyles(false); }, true);
 $('#dockSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   prefs.dock = b.dataset.dv; savePrefs(); applyDock(); syncSheet();
@@ -7330,7 +7364,7 @@ $('#dockSeg').addEventListener('click', e => {
 
 /* ---------- keyboard (laptop) ---------- */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape'){ closeWheel(); closeSheet(); closeDrawer(); closeDlg(); addMenu.hidden = true; return; }
+  if (e.key === 'Escape'){ showStyles(false); closeWheel(); closeSheet(); closeDrawer(); closeDlg(); addMenu.hidden = true; return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && doc && !homeOn){ e.preventDefault(); openFind(); return; }
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
