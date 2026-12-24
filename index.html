@@ -121,7 +121,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .tape-pats button[aria-pressed="true"]{border-color:var(--accent)}
 .tape-pats small{font-size:10.5px}
 .tape-acts{display:flex;gap:8px}.tape-acts .btn{flex:1;justify-content:center;padding-left:6px;padding-right:6px}
-.stk-tabs button{font-size:12.5px;padding-left:4px;padding-right:4px}
+.stk-tabs button{font-size:12px;padding-left:2px;padding-right:2px;min-width:0;flex:1 1 auto}
 .stk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:min(46vh,330px);overflow:auto;padding:2px}
 .stk-it{position:relative;display:block}
 .stk-it>button:first-child,.stk-new{width:100%;aspect-ratio:1;border-radius:14px;border:1.5px solid transparent;background:color-mix(in srgb,var(--fg) 5%,transparent);padding:6px;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -282,6 +282,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .tbh.v::before{left:4px;top:0;width:8px;height:20px}.tbh.h::before{top:4px;left:0;height:8px;width:20px}
 .tbh.on::after{background:#3d8bfd}
 .tbbar .ok{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));border-radius:10px}
+.tblook{padding:0 2px}.tblook button[aria-pressed="true"]{background:var(--surface)!important;box-shadow:0 0 0 1.5px var(--btn,var(--accent))}
+.selmenu.tbbar button[data-tb]:not(.ok){padding:0 9px}.selmenu.tbbar .tbstep button[data-tb]{padding:0}.selmenu.tbbar button[data-tb="head"][aria-pressed="true"]{background:color-mix(in srgb,var(--btn,var(--accent)) 22%,transparent)}
+.selmenu.tbbar{max-width:min(720px,calc(100vw - 16px));justify-content:center}.tbbar .cp{flex:1 0 100%;width:0;min-width:0;box-sizing:border-box;margin:4px 0 0}.tbbar .cp-grid{max-height:min(180px,30vh)}
+.lgsw{position:absolute;border:0;border-radius:3px;padding:0;z-index:2;box-shadow:0 0 0 1.5px #fff,0 0 0 2.5px rgba(61,139,253,.6)}.lgsw::after{content:"";position:absolute;inset:-10px}
+.tbeyes{position:absolute;height:0;z-index:5}.tbeyes button{position:absolute;top:7px;width:36px;height:36px;margin-left:-18px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);display:grid;place-items:center;padding:0;box-shadow:0 2px 8px rgba(40,25,50,.16)}.tbeyes.up button{top:-43px}
+.tbeyes button[aria-pressed="true"]{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink))}.tbeyes .ed{left:100%;margin-left:8px}
+.tbcov{position:absolute;z-index:3;pointer-events:none}.tbcov i{position:absolute;box-sizing:border-box;background:var(--c);border:1px solid #fff;border-radius:4px;pointer-events:auto}.tbcov i.open{background:transparent;border-color:transparent;pointer-events:auto}
+.tbready{display:flex;flex-wrap:wrap;gap:6px}.tbready span{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--surface)}.tbready button{border:0;background:none;color:var(--fg);font-weight:600;font-size:13px;height:36px;padding:0 13px}.tbready .x{padding:0 11px 0 0;color:var(--muted);display:grid;place-items:center;margin-left:-5px}
 .tbdot{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);display:inline-block}
 .fontchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .fontchips button{border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:10px;padding:6px 10px;font-size:15px;line-height:1.1}
@@ -891,7 +899,7 @@ input[type=range]{accent-color:var(--accent)}
       <button class="btn" type="button" id="freeSpace">Liberar espacio</button>
     </div>
     <div class="group">
-      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 24-dic-2026 (66)</small></div>
+      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 24-dic-2026 (67)</small></div>
       <p class="hint">Los archivos de Drive se guardan dentro del mismo PDF: tus trazos se ven en Drive desde el celular o la computadora, y en DrawSky siguen siendo editables. Sin internet puedes seguir escribiendo en los archivos que ya abriste; se suben solos cuando vuelve la conexión. Si alguien cambió el archivo en otro lugar, DrawSky guarda tus trazos como copia para no pisar nada. Los cuadernos y PDFs de la tableta se suben con "Subir a Drive" a una carpeta llamada DrawSky.</p>
     </div>
   </section>
@@ -924,6 +932,7 @@ const ICON = {
   paste:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 15h4"/>',
   dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M14 11v6M11 14h6"/>',
   tape:'<path d="M3 9.5l15.5-4 2.5 9.5-15.5 4z"/><path d="M7 8.4l2.5 9.5M12 7.2l2.5 9.5" opacity=".55"/>',
+  eyeoff:'<path d="M4 4l16 16"/><path d="M9.5 5.9c.8-.2 1.600-.4 2.500-.4 6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-3 3.700M6.300 7.700A16.500 16.500 0 0 0 2.500 12s3.500 6.500 9.500 6.500c1.700 0 3.200-.5 4.500-1.200"/><path d="M10 10a2.800 2.800 0 0 0 4 4"/>',
   eye:'<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   cards:'<rect x="3.5" y="7" width="13" height="13" rx="2"/><path d="M7.5 7V5.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M7 12.5h6M7 15.5h4"/>',
   aa:'<path d="M2.5 18l4-11 4 11M4 14h5"/><path d="M13.5 10c.8-1 2-1.4 3.2-1.1 1.4.4 1.8 1.4 1.8 2.7V18M18.5 13.2c-2.6-.2-5 .3-5 2.4 0 1.4 1.1 2.3 2.4 2.3 1.4 0 2.6-1 2.6-2.4"/>',
@@ -2253,7 +2262,8 @@ async function applyPacked(d, pk){
     if (at.has(p)) p.src = { kind:'pdf', index:at.get(p) };
     else if (p.src.kind === 'pdf') p.src = map.has(p.src.index) ? { kind:'pdf', index:map.get(p.src.index) } : { kind:'blank' };
   }
-  d.undo.length = 0; d.redo.length = 0;
+  /* only strokes live in the history, and they belong to their page: uploading must not take Deshacer away */
+  d.undo = d.undo.filter(h => d.pages.includes(h.page)); d.redo = d.redo.filter(h => d.pages.includes(h.page));
   if (!live) return;
   const old = d.pdf; d.pdf = npdf;
   if (old){ try { old.destroy(); } catch(_){} }
@@ -2791,6 +2801,7 @@ function drawInk(p){
   const hl = [], pc = [], pen = [];
   for (const s of p.strokes){ if (s === p.editingText || s === p.editingTable) continue; (s.t === 'hl' ? hl : s.st === 'lapiz' ? pc : pen).push(strokeEl(s)); }
   p.hlS.replaceChildren(...hl); p.pcG.replaceChildren(...pc); p.inkS.replaceChildren(p.pcG, ...pen);
+  if (tbCov.size) syncCovers(p);
 }
 function inkViewBox(p){ const vb = `0 0 ${p.wPt} ${p.hPt}`; p.hlS.setAttribute('viewBox', vb); p.inkS.setAttribute('viewBox', vb); }
 
@@ -3264,7 +3275,7 @@ function onTouchMove(e){
 }
 function onTouchUp(e){
   const tt = touches.get(e.pointerId);
-  if (tt && touches.size === 1 && !pinch && Math.hypot(tt.x - tt.sx, tt.y - tt.sy) < 10 && performance.now() - tt.t0 < 400 && tapeTapAt(e.clientX, e.clientY)){ touches.delete(e.pointerId); clearTimeout(touchLP); return; }
+  if (tt && touches.size === 1 && !pinch && Math.hypot(tt.x - tt.sx, tt.y - tt.sy) < 10 && performance.now() - tt.t0 < 400 && (tapeTapAt(e.clientX, e.clientY) || tableTapAt(e.clientX, e.clientY))){ touches.delete(e.pointerId); clearTimeout(touchLP); return; }
   if (tool === 'text' && tt && touches.size === 1 && Math.hypot(tt.x - tt.sx, tt.y - tt.sy) < 10 && performance.now() - tt.t0 < 450 && doc){
     const el = document.elementFromPoint(e.clientX, e.clientY), pe = el && el.closest('.page');
     if (pe){ const p = doc.pages[+pe.dataset.i], r = pe.getBoundingClientRect(), k = p.wPt / r.width; setTimeout(() => openTextAt(p, (e.clientX - r.left) * k, (e.clientY - r.top) * k), 0); }
@@ -3284,7 +3295,7 @@ function showEraserCursor(e, on){
 viewer.addEventListener('pointerdown', e => {
   if (!doc) return;
   if (e.target.closest && e.target.closest('button')) return;
-  if (e.target.closest && e.target.closest('.tbox, .tbedit')) return;
+  if (e.target.closest && e.target.closest('.tbox, .tbedit, .tbeyes')) return;
   hideNoteChip();
   if (lsel && !active && !placingNote && selGrab(e)) return; if (textSel || !selMenu.hidden) clearSel();
   if (textEdit){ e.preventDefault(); commitText(); if (tool === 'text') return; }
@@ -3554,7 +3565,8 @@ window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
 
 /* ---------- tools: rail ---------- */
-function setTool(t){ clearSel(); clearLasso(); if (textEdit) commitText(); tool = t; setTimeout(refreshToolPanel, 0); savePrefs(); renderRail(); if (t !== 'eraser') ecur.hidden = true; }
+let lastPen = 'pen1';
+function setTool(t){ if (['pen1', 'pen2', 'hl'].includes(tool)) lastPen = tool; clearSel(); clearLasso(); if (textEdit) commitText(); tool = t; setTimeout(refreshToolPanel, 0); savePrefs(); renderRail(); if (t !== 'eraser') ecur.hidden = true; }
 /* pens, highlighter, eraser and tape drawn as real objects, tip up (the rail turns them); a white band shows the thickness */
 const PEN_TIPS = {
   pluma:c => `<path d="M17 0C21 7 23 11 23 17H11C11 11 13 7 17 0Z" fill="#d9c9a3" stroke="rgba(60,40,50,.35)" stroke-width=".8"/><path d="M17 3V11" stroke="rgba(60,40,50,.55)" stroke-width="1"/><circle cx="17" cy="12" r="1.5" fill="rgba(60,40,50,.55)"/>`,
@@ -4583,7 +4595,55 @@ function makeTable(x, y, rows, cols, opt = {}){
   return { t:'table', rows, cols, cells:Array.from({ length:rows }, () => Array(cols).fill('')), head:opt.head === undefined ? '#7cb098' : opt.head, color:opt.color || '#5b6b7a', size, ff:opt.ff || 'inter',
     pts:[[r2(x), r2(y), 0], [r2(x + w), r2(y + h), 0]] };
 }
+/* clean tables (s.tv: 1 lines, 2 soft header, 3 columns) and the color key (s.lg: one color per row).
+   Everything they show, as rectangles, lines and text in page units: the same list feeds the screen, the thumbnails and the PDF */
+const TB_STYLES = { 1:'Líneas', 2:'Suave', 3:'Columnas' }, TB_PAD = 5, TB_MUTED = '#6a6376', TB_RULE = '#cfcad8';
+const tbWrapCtx = document.createElement('canvas').getContext('2d');
+function wrapCell(text, w, size, fam, bold){
+  tbWrapCtx.font = `${bold ? 700 : 400} ${size}px ${fam}`; const fits = t => tbWrapCtx.measureText(t).width <= w * .985, out = [];
+  for (const ln of String(text || '').split('\n')){
+    let cur = '';
+    for (let word of ln.split(' ')){
+      const t = cur ? cur + ' ' + word : word;
+      if (fits(t)){ cur = t; continue; }
+      if (cur){ out.push(cur); cur = ''; }
+      while (word.length > 1 && !fits(word)){ let n = word.length - 1; while (n > 1 && !fits(word.slice(0, n))) n--; out.push(word.slice(0, n)); word = word.slice(n); }
+      cur = word;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+const tbInk = c => mixHex(normHex(c) || '#5b6b7a', '#1e1a26', .45);
+const LG_W = 20; /* room for the color of each row of the key */
+function tableRowsNeed(s, G){
+  const fam = fontFam(s.ff);
+  return Array.from({ length:s.rows }, (_, r) => { let n = 1; for (let c = 0; c < s.cols; c++) n = Math.max(n, wrapCell((s.cells[r] || [])[c], G.xs[c + 1] - G.xs[c] - TB_PAD * 2 - (s.lg ? LG_W : 0), s.size, fam, r === 0 && s.head && !s.lg).length); return n * s.size * TEXT_LH + s.size * .9; });
+}
+function tableArt(s){
+  const G = tableGeom(s), fam = fontFam(s.ff), acc = normHex(s.color) || '#5b6b7a', R = [], L = [], T = [], x1 = G.x0 + G.W, y1 = G.y0 + G.H, hy = G.ys[1];
+  if (s.lg){ for (let r = 0; r < s.rows; r++) R.push([G.x0 + TB_PAD, G.ys[r] + s.size * .5, LG_W - 7, s.size * .95, normHex(s.lg[r]) || '#cfd4da', 2]); }
+  else {
+    if (s.tv === 3) for (let c = s.cols > 1 ? 1 : 0; c < s.cols; c++){ R.push([G.xs[c], s.head ? hy : G.y0, G.xs[c + 1] - G.xs[c], y1 - (s.head ? hy : G.y0), mixHex(acc, '#ffffff', c % 2 ? .88 : .94), 0]); if (s.head) R.push([G.xs[c], G.y0, G.xs[c + 1] - G.xs[c], 2.2, acc, 0]); }
+    if (s.tv === 2 && s.head) R.push([G.x0, G.y0, G.W, hy - G.y0, mixHex(acc, '#ffffff', .8), 0]);
+    for (let j = 1; j <= s.rows; j++) if (!(j === 1 && s.head)) L.push([G.x0, G.ys[j], x1, G.ys[j], TB_RULE, .5]);
+    if (s.tv === 1 && s.head) L.push([G.x0, hy, x1, hy, acc, 1.2]);
+    if (s.tv === 1 && !s.head) L.push([G.x0, G.y0, x1, G.y0, TB_RULE, .5]);
+  }
+  for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++){
+    const t = (s.cells[r] || [])[c]; if (!t) continue;
+    const hd = r === 0 && s.head && !s.lg, off = TB_PAD + (s.lg ? LG_W : 0);
+    wrapCell(t, G.xs[c + 1] - G.xs[c] - TB_PAD - off, s.size, fam, hd).forEach((l, i) => { if (l) T.push([G.xs[c] + off, G.ys[r] + s.size * 1.35 + i * s.size * TEXT_LH, l, hd, hd ? tbInk(acc) : c === 0 && s.cols > 1 ? TB_MUTED : TB_TEXT]); });
+  }
+  return { G, R, L, T, fam };
+}
 function tableEl(s){
+  if (s.tv || s.lg){
+    const g = document.createElementNS(SVGNS, 'g'), A = tableArt(s);
+    g.innerHTML = A.R.map(q => `<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" rx="${q[5]}" fill="${q[4]}"/>`).join('') + A.L.map(q => `<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="${q[4]}" stroke-width="${q[5]}"/>`).join('') +
+      `<g font-size="${+s.size || 10}" font-family="${esc(A.fam)}">` + A.T.map(q => `<text x="${q[0]}" y="${q[1]}" fill="${q[4]}"${q[3] ? ' font-weight="700"' : ''} style="white-space:pre">${esc(q[2])}</text>`).join('') + '</g>';
+    return g;
+  }
   const g = document.createElementNS(SVGNS, 'g'), G = tableGeom(s), fam = fontFam(s.ff);
   let h = '';
   if (s.head) h += `<rect x="${G.x0}" y="${G.y0}" width="${G.W}" height="${G.ys[1] - G.ys[0]}" fill="${s.head}" fill-opacity=".28"/>`;
@@ -4599,6 +4659,13 @@ function tableEl(s){
   return g;
 }
 function drawTableCanvas(ctx, s, sc){
+  if (s.tv || s.lg){
+    const A = tableArt(s); ctx.save(); ctx.scale(sc, sc);
+    A.R.forEach(q => { ctx.fillStyle = q[4]; ctx.fillRect(q[0], q[1], q[2], q[3]); });
+    A.L.forEach(q => { ctx.strokeStyle = q[4]; ctx.lineWidth = q[5]; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.stroke(); });
+    A.T.forEach(q => { ctx.font = `${q[3] ? 700 : 400} ${s.size}px ${A.fam}`; ctx.fillStyle = q[4]; ctx.fillText(q[2], q[0], q[1]); });
+    ctx.restore(); return;
+  }
   const G = tableGeom(s), fam = fontFam(s.ff);
   ctx.save(); ctx.scale(sc, sc);
   if (s.head){ ctx.globalAlpha = 0.28; ctx.fillStyle = s.head; ctx.fillRect(G.x0, G.y0, G.W, G.ys[1] - G.ys[0]); ctx.globalAlpha = 1; }
@@ -4618,6 +4685,14 @@ function drawTableCanvas(ctx, s, sc){
   ctx.restore();
 }
 function tablePdf(s){
+  if (s.tv || s.lg){
+    const A = tableArt(s), F = ffOf(s), font = F ? F.font : packFont, fn = F ? F.name : 'DSkyR'; let o = 'q\n';
+    A.R.forEach(q => { o += `${rgb(q[4])} rg ${nf(q[0])} ${nf(q[1])} ${nf(q[2])} ${nf(q[3])} re f\n`; });
+    A.L.forEach(q => { o += `${rgb(q[4])} RG ${nf(q[5])} w ${nf(q[0])} ${nf(q[1])} m ${nf(q[2])} ${nf(q[3])} l S\n`; });
+    /* headers: the same letter with a thin outline, so they look bold */
+    if (font && A.T.length){ o += `BT /${fn} ${nf(s.size)} Tf ${nf(s.size * .03)} w\n`; A.T.forEach(q => { o += `${rgb(q[4])} rg ${rgb(q[4])} RG ${q[3] ? 2 : 0} Tr 1 0 0 -1 ${nf(q[0])} ${nf(q[1])} Tm ${font.encodeText(pdfSafe(font, q[2])).toString()} Tj\n`; }); o += 'ET\n'; }
+    return o + 'Q\n';
+  }
   const G = tableGeom(s);
   let o = 'q\n';
   if (s.head){ const c = s.head.match(/\w\w/g).map(h => 1 - (1 - parseInt(h, 16) / 255) * 0.28); o += `${c.map(nf).join(' ')} rg ${nf(G.x0)} ${nf(G.y0)} ${nf(G.W)} ${nf(G.ys[1] - G.ys[0])} re f\n`; }
@@ -4638,38 +4713,137 @@ function tablePdf(s){
 }
 function tableAt(p, x, y){ for (let i = p.strokes.length - 1; i >= 0; i--){ const s = p.strokes[i]; if (s.t === 'table' && x >= s.pts[0][0] - 3 && x <= s.pts[1][0] + 3 && y >= s.pts[0][1] - 3 && y <= s.pts[1][1] + 3) return s; } return null; }
 
+/* ready-made tables: headers in place, cells empty; the ones she saves come after */
+const TB_READY = [
+  { id:'blank', n:'Vacío' },
+  { id:'cmp', n:'Comparar', h:['', 'Tema A', 'Tema B'], f:['Definición', 'Causa', 'Clínica', 'Diagnóstico', 'Tratamiento'] },
+  { id:'ddx', n:'Dx diferencial', h:['Hallazgo', 'Dx 1', 'Dx 2', 'Dx 3'], f:['Clave', 'Clínica', 'Laboratorio', 'Imagen'] },
+  { id:'drug', n:'Fármacos', h:['Fármaco', 'Mecanismo', 'Uso', 'Cuidado'], f:['', '', '', ''] },
+  { id:'cls', n:'Clasificación', h:['Grado', 'Criterio', 'Conducta'], f:['', '', '', ''] }
+];
+if (!Array.isArray(prefs.myTbs)) prefs.myTbs = [];
+const DEF_LEGEND = [['#ffa9ba', 'Diagnóstico'], ['#9ad4bc', 'Tratamiento'], ['#ffcc80', 'Dato de examen'], ['#b5bef5', 'Fármaco']];
+const legendNow = () => (Array.isArray(prefs.legend) && prefs.legend.length ? prefs.legend : DEF_LEGEND).map(q => [normHex(q[0]) || '#cfd4da', String(q[1] || '')]);
+const tbReadyList = () => TB_READY.map(t => [t.id, t.n]).concat(prefs.myTbs.map(t => ['m:' + t.id, t.n]), [['legend', 'Leyenda de colores']]);
+function insertReady(id){
+  if (!doc || homeOn) return; if (tbEdit) commitTable();
+  const v = viewCenter(); if (!v) return; const { p } = v, cfg = prefs.tools.table, size = cfg.size || 10; let s;
+  if (id === 'legend'){
+    const L = legendNow(), w = Math.min(150 * size / 10, p.wPt - 24), h = L.length * size * 2.1;
+    s = makeTable(0, 0, L.length, 1, { size, head:null, color:'#5b6b7a', w, h, ff:cfg.ff }); s.lg = L.map(q => q[0]); s.cells = L.map(q => [q[1]]);
+  } else {
+    const t = id.startsWith('m:') ? prefs.myTbs.find(x => 'm:' + x.id === id) : TB_READY.find(x => x.id === id); if (!t) return;
+    const own = id.startsWith('m:'), cols = t.h ? t.h.length : cfg.cols, rows = t.h ? t.f.length + 1 : cfg.rows, w = own && t.w ? Math.min(t.w, p.wPt - 24) : Math.min(cols * 118, p.wPt - 40), h = rows * size * 2.4;
+    const color = own ? t.color : cfg.color;
+    s = makeTable(0, 0, rows, cols, { size:own ? t.size : size, head:own ? (t.head ? color : null) : cfg.head || t.h ? color : null, color, w, h, ff:own ? t.ff : cfg.ff });
+    s.tv = own ? t.tv : cfg.tv || 1; if (own && t.cw) s.cw = t.cw.slice();
+    if (t.h){ s.cells[0] = t.h.slice(); t.f.forEach((x, i) => { s.cells[i + 1][0] = x; }); } growRows(s, p);
+  }
+  const W = s.pts[1][0], H = s.pts[1][1], [x, y] = freeSpot(p, W, H, clamp((s.lg ? p.wPt : v.x) - W / 2, 8, Math.max(8, p.wPt - W - 8)), clamp(v.y - H / 2, 8, Math.max(8, p.hPt - H - 8)));
+  s.pts = [[r2(x), r2(y), 0], [r2(x + W), r2(y + H), 0]];
+  const before = p.strokes.slice(); p.strokes.push(s);
+  closeToolPanel(); closeWheel(); editTable(p, s, before); tbEdit.back = lastPen;
+}
+/* the nearest place to where you are looking that covers nothing already written (visible part of the page first) */
+function freeSpot(p, W, H, x0, y0){
+  const B = p.strokes.map(s => { const b = bbox(s), m = boxy(s) ? 4 : b[4] / 2 + 4; return [b[0] - m, b[1] - m, b[2] + m, b[3] + m]; }), hit = (x, y) => B.some(b => x < b[2] && x + W > b[0] && y < b[3] && y + H > b[1]);
+  const r = p.el.getBoundingClientRect(), v = viewer.getBoundingClientRect(), k = p.wPt / r.width, t = clamp((v.top - r.top) * k, 0, p.hPt), e = clamp((v.bottom - r.top) * k, 0, p.hPt); let best = null;
+  for (let y = 8; y <= Math.max(8, p.hPt - H - 8); y += 8) for (const x of [x0, 24, Math.max(8, p.wPt - W - 24)]){
+    if (hit(x, y)) continue;
+    const d = Math.hypot(x - x0, y - y0) + (y < t || y + H > e ? 600 : 0); if (!best || d < best[0]) best = [d, x, y];
+  }
+  return best ? [best[1], best[2]] : [x0, y0];
+}
+/* rows grow to fit what is typed; they never shrink by themselves */
+function growRows(s, p){
+  if (!(s.tv || s.lg)) return false;
+  const G = tableGeom(s), need = tableRowsNeed(s, G), H = G.ys.slice(1).map((y, j) => y - G.ys[j]); let up = false;
+  H.forEach((h, j) => { if (need[j] > h + .2){ H[j] = need[j]; up = true; } }); if (!up) return false;
+  const t = H.reduce((m, v) => m + v, 0); s.rh = H.map(v => +(v / t).toFixed(5)); s.pts[1][1] = r2(G.y0 + t);
+  const over = s.pts[1][1] - (p.hPt - 4); if (over > 0){ const d = Math.min(over, Math.max(0, s.pts[0][1] - 4)); s.pts[0][1] = r2(s.pts[0][1] - d); s.pts[1][1] = r2(s.pts[1][1] - d); }
+  return true;
+}
+/* finger tap on a table: an eye under each column (cover it to quiz yourself, tap a cell to peek) and the pencil to edit; on the color key: the highlighter takes that color */
+const tbCov = new Map(); /* table on the page → its cover layer; never saved */
+function hideEyes(){ document.querySelectorAll('.tbeyes').forEach(e => e.remove()); }
+function showEyes(p, s){
+  hideEyes(); if (p.strokes.indexOf(s) < 0) return;
+  const G = tableGeom(s), d = document.createElement('div'), low = G.y0 + G.H > p.hPt - 34; d.className = 'tbeyes';
+  Object.assign(d.style, { left:G.x0 / p.wPt * 100 + '%', width:G.W / p.wPt * 100 + '%', top:(low ? G.y0 : G.y0 + G.H) / p.hPt * 100 + '%' }); d.classList.toggle('up', low);
+  const cov = tbCov.get(s);
+  d.innerHTML = Array.from({ length:s.cols }, (_, c) => { const on = !!(cov && cov.cols.has(c)); return `<button type="button" data-ec="${c}" aria-pressed="${on}" aria-label="${on ? 'Mostrar' : 'Tapar'} la columna ${c + 1}" title="${on ? 'Mostrar' : 'Tapar'} columna" style="left:${((G.xs[c] + G.xs[c + 1]) / 2 - G.x0) / G.W * 100}%">${svg(on ? 'eyeoff' : 'eye', 18)}</button>`; }).join('') + `<button type="button" class="ed" data-ee aria-label="Editar tabla" title="Editar tabla">${svg('edit', 18)}</button>`;
+  d.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ee !== undefined){ hideEyes(); editTable(p, s, p.strokes.slice()); return; } coverCol(p, s, +b.dataset.ec); showEyes(p, s); });
+  p.el.appendChild(d);
+}
+function coverCol(p, s, c){
+  let v = tbCov.get(s); if (!v){ v = { p, cols:new Set(), open:new Set(), el:null }; tbCov.set(s, v); }
+  if (v.cols.has(c)) v.cols.delete(c); else { v.cols.add(c); for (const k of [...v.open]) if (k.endsWith(',' + c)) v.open.delete(k); }
+  paintCover(s);
+}
+function paintCover(s){
+  const v = tbCov.get(s); if (!v) return; if (v.el) v.el.remove(); v.el = null; if (!v.cols.size){ tbCov.delete(s); return; }
+  const G = tableGeom(s), d = document.createElement('div'); d.className = 'tbcov'; d.style.setProperty('--c', mixHex(normHex(s.color) || '#5b6b7a', '#ffffff', .72));
+  Object.assign(d.style, { left:G.x0 / v.p.wPt * 100 + '%', top:G.y0 / v.p.hPt * 100 + '%', width:G.W / v.p.wPt * 100 + '%', height:G.H / v.p.hPt * 100 + '%' });
+  for (const c of v.cols) for (let r = s.head ? 1 : 0; r < s.rows; r++){ const i = document.createElement('i'); i.dataset.k = r + ',' + c; i.className = v.open.has(r + ',' + c) ? 'open' : ''; i.style.cssText = `left:${(G.xs[c] - G.x0) / G.W * 100}%;top:${(G.ys[r] - G.y0) / G.H * 100}%;width:${(G.xs[c + 1] - G.xs[c]) / G.W * 100}%;height:${(G.ys[r + 1] - G.ys[r]) / G.H * 100}%`; d.appendChild(i); }
+  /* the pen peeks too; a finger goes through the page's own tap, so you can still scroll from here */
+  d.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || !e.target.dataset.k || e.target.className === 'open') return; e.preventDefault(); e.stopPropagation(); peekCell(e.target); });
+  d._s = s; v.el = d; v.p.el.appendChild(d);
+}
+function peekCell(i){ const s = i.parentNode._s, v = tbCov.get(s); if (!v) return; if (v.open.has(i.dataset.k)) v.open.delete(i.dataset.k); else v.open.add(i.dataset.k); i.className = v.open.has(i.dataset.k) ? 'open' : ''; }
+function syncCovers(p){ for (const [s, v] of tbCov) if (v.p === p && p.strokes.indexOf(s) < 0){ if (v.el) v.el.remove(); tbCov.delete(s); hideEyes(); } }
+function tableTapAt(cx, cy){
+  if (!doc || tbEdit || tool === 'text') return false;
+  const el = document.elementFromPoint(cx, cy), pe = el && el.closest && el.closest('.page'); if (!pe || el.closest('.tbeyes')) return false;
+  if (el.dataset && el.dataset.k && el.closest('.tbcov')){ peekCell(el); return true; }
+  const p = doc.pages[+pe.dataset.i], r = pe.getBoundingClientRect(), k = p.wPt / r.width, x = (cx - r.left) * k, y = (cy - r.top) * k, s = tableAt(p, x, y); if (!s) return false;
+  if (s.lg){
+    const G = tableGeom(s), i = clamp(G.ys.findIndex(v => v > y) - 1, 0, s.rows - 1), c = normHex(s.lg[i]);
+    if (x > s.pts[1][0] - 18){ showEyes(p, s); return true; }
+    if (c){ setTool('hl'); applyColor(c); toast(`Resaltador: ${(s.cells[i] || [])[0] || 'color de tu leyenda'}`); } showEyes(p, s); return true;
+  }
+  showEyes(p, s); return true;
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest || !e.target.closest('.tbeyes')) hideEyes(); }, true);
 /* the editor: one box per cell over the table, and a small bar to add rows and columns */
 let tbEdit = null;
 const tbBar = document.createElement('div');
 tbBar.className = 'selmenu tbbar'; tbBar.hidden = true; document.body.appendChild(tbBar);
 function openTableAt(p, x, y){
   if (tbEdit){ commitTable(); return; }
-  let s = tableAt(p, x, y), isNew = false;
-  if (!s){
-    const cfg = prefs.tools.table;
-    const w = Math.min(cfg.cols * 92, p.wPt - 40), h = cfg.rows * cfg.size * 2.4;
-    s = makeTable(clamp(x, 10, p.wPt - w - 10), clamp(y, 10, p.hPt - h - 10), cfg.rows, cfg.cols, { size:cfg.size, head:cfg.head ? cfg.color : null, w, h, ff:cfg.ff });
-    p.strokes.push(s); isNew = true;
-  }
-  tbEdit = { p, orig:isNew ? null : s, s:JSON.parse(JSON.stringify(s)), before:isNew ? p.strokes.filter(t => t !== s) : p.strokes.slice(), isNew, ref:s };
-  p.editingTable = s; drawInk(p);
-  renderTableEditor();
+  let s = tableAt(p, x, y);
+  if (s){ editTable(p, s, p.strokes.slice()); return; }
+  const cfg = prefs.tools.table, w = Math.min(cfg.cols * 92, p.wPt - 40), h = cfg.rows * cfg.size * 2.4;
+  s = makeTable(clamp(x, 10, p.wPt - w - 10), clamp(y, 10, p.hPt - h - 10), cfg.rows, cfg.cols, { size:cfg.size, head:cfg.head ? cfg.color : null, color:cfg.color, w, h, ff:cfg.ff }); s.tv = cfg.tv || 1;
+  const before = p.strokes.slice(); p.strokes.push(s); editTable(p, s, before);
+}
+/* before: the page without the table (new) or with it (editing) */
+function editTable(p, s, before){
+  hideEyes(); const v = tbCov.get(s); if (v){ if (v.el) v.el.remove(); tbCov.delete(s); }
+  const isNew = before.indexOf(s) < 0;
+  tbEdit = { p, orig:isNew ? null : s, s:JSON.parse(JSON.stringify(s)), before, isNew, ref:s, at:null, pal:null };
+  p.editingTable = s; drawInk(p); renderTableEditor();
 }
 function renderTableEditor(focus){
   const t = tbEdit; if (!t) return;
   document.querySelectorAll('.tbedit').forEach(e => e.remove());
-  const { p, s } = t, G = tableGeom(s), k = p.cssW / p.wPt, fam = fontFam(s.ff);
+  const { p, s } = t, G = tableGeom(s), k = p.cssW / p.wPt, fam = fontFam(s.ff), acc = normHex(s.color) || '#5b6b7a';
   const box = document.createElement('div'); box.className = 'tbedit';
   let h = '';
   for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++){
-    h += `<textarea data-r="${r}" data-c="${c}" spellcheck="false" style="font-size:${s.size * k}px;font-family:${fam};font-weight:${r === 0 && s.head ? 700 : 400};line-height:${TEXT_LH};padding:${2 * k}px ${3.5 * k}px;${r === 0 && s.head ? `background:${s.head}47;` : ''}">${esc((s.cells[r] || [])[c] || '')}</textarea>`;
+    const nw = s.tv || s.lg, hd = r === 0 && s.head && !s.lg, bg = !nw ? '' : hd && s.tv === 2 ? mixHex(acc, '#ffffff', .8) : s.tv === 3 && !hd && (c || s.cols === 1) ? mixHex(acc, '#ffffff', c % 2 ? .88 : .94) : '#ffffff';
+    if (nw) h += `<textarea data-r="${r}" data-c="${c}" spellcheck="false" placeholder="${s.lg ? 'Significado' : hd ? 'Título' : ''}" style="font-size:${s.size * k}px;font-family:${esc(fam)};font-weight:${hd ? 700 : 400};line-height:${TEXT_LH};padding:${s.size * .37 * k}px ${TB_PAD * k}px 0 ${(TB_PAD + (s.lg ? LG_W : 0)) * k}px;background:${bg};color:${hd ? tbInk(s.color) : c === 0 && s.cols > 1 ? TB_MUTED : TB_TEXT};border-bottom:${hd && s.tv === 1 ? 1.2 * k : 1}px solid ${hd && s.tv === 1 ? acc : TB_RULE}">${esc((s.cells[r] || [])[c] || '')}</textarea>`;
+    else h += `<textarea data-r="${r}" data-c="${c}" spellcheck="false" style="font-size:${s.size * k}px;font-family:${fam};font-weight:${r === 0 && s.head ? 700 : 400};line-height:${TEXT_LH};padding:${2 * k}px ${3.5 * k}px;${r === 0 && s.head ? `background:${s.head}47;` : ''}">${esc((s.cells[r] || [])[c] || '')}</textarea>`;
   }
   /* the lines between cells (and the right and bottom edges) can be dragged to make columns wider or rows taller */
   for (let c = 1; c <= s.cols; c++) h += `<i class="tbh v" data-tbh="c${c}" title="Arrastra para cambiar el ancho"></i>`;
   for (let r = 1; r <= s.rows; r++) h += `<i class="tbh h" data-tbh="r${r}" title="Arrastra para cambiar el alto"></i>`;
+  if (s.lg) for (let r = 0; r < s.rows; r++) h += `<button type="button" class="lgsw" data-lgr="${r}" style="background:${normHex(s.lg[r]) || '#cfd4da'}" aria-label="Cambiar el color" title="Cambiar el color"></button>`;
   box.innerHTML = h;
   p.el.appendChild(box);
   layoutTableEditor(box);
+  box.addEventListener('click', e => { const b = e.target.closest('.lgsw'); if (b){ t.pal = t.pal === +b.dataset.lgr ? null : +b.dataset.lgr; paintTbBar(box); } });
+  box.addEventListener('focusin', e => { if (e.target.dataset.r && !t.auto) t.at = [+e.target.dataset.r, +e.target.dataset.c]; });
+  box.addEventListener('pointerdown', e => { if (e.target.dataset.r) t.at = [+e.target.dataset.r, +e.target.dataset.c]; }, true);
   box.addEventListener('pointerdown', e => {
     const hd = e.target.closest('.tbh'); if (!hd) return;
     e.preventDefault(); e.stopPropagation(); try { hd.setPointerCapture(e.pointerId); } catch(_){}
@@ -4688,52 +4862,74 @@ function renderTableEditor(focus){
       else { s.rh = a.map(v => +(v / tot).toFixed(5)); s.pts[1][1] = r2(G0.y0 + tot); }
       layoutTableEditor(box);
     };
-    const up = () => { hd.classList.remove('on'); hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); placeTbBar(box); };
+    const up = () => { hd.classList.remove('on'); hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); if (growRows(s, p)) layoutTableEditor(box); placeTbBar(box); };
     hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
   });
-  box.addEventListener('input', e => { const ta = e.target; s.cells[+ta.dataset.r][+ta.dataset.c] = ta.value; });
+  box.addEventListener('input', e => { const ta = e.target; if (!ta.dataset.r) return; s.cells[+ta.dataset.r][+ta.dataset.c] = ta.value; if (growRows(s, p)){ layoutTableEditor(box); placeTbBar(box); } });
   box.addEventListener('keydown', e => {
     if (e.key !== 'Tab') return; e.preventDefault();
     const ta = e.target, n = +ta.dataset.r * s.cols + +ta.dataset.c + (e.shiftKey ? -1 : 1);
     const nx = box.querySelector(`[data-r="${Math.floor(n / s.cols)}"][data-c="${n % s.cols}"]`); if (nx) nx.focus();
   });
-  const step = (lab, k) => `<span class="tbstep"><b>${lab}</b><button type="button" data-tb="${k}-" aria-label="Quitar ${lab.toLowerCase()}">${svg('minus', 15)}</button><button type="button" data-tb="${k}+" aria-label="Agregar ${lab.toLowerCase()}">${svg('plus', 15)}</button></span>`;
-  tbBar.innerHTML = step('Fila', 'r') + step('Columna', 'c') +
-    `<button type="button" data-tb="head" aria-pressed="${!!s.head}" title="Encabezado de color"><i class="tbdot" style="background:${s.head || 'transparent'}"></i>Encabezado</button>
-    <button type="button" data-tb="del" aria-label="Eliminar tabla" title="Eliminar tabla">${svg('trash', 15)}</button><button type="button" class="ok" data-tb="ok">${svg('check', 15)}Listo</button>`;
-  tbBar.hidden = false;
-  placeTbBar(box);
+  paintTbBar(box);
   const f = focus ? box.querySelector(`[data-r="${focus[0]}"][data-c="${focus[1]}"]`) : box.querySelector('textarea');
-  if (f) setTimeout(() => f.focus({ preventScroll:true }), 30);
+  if (f) setTimeout(() => { t.auto = !focus; f.focus({ preventScroll:true }); t.auto = false; }, 30);
+}
+function paintTbBar(box){
+  const { s, pal } = tbEdit, nw = s.tv || s.lg;
+  const step = (lab, k) => `<span class="tbstep"><b>${lab}</b><button type="button" data-tb="${k}-" aria-label="Quitar ${lab.toLowerCase()}">${svg('minus', 15)}</button><button type="button" data-tb="${k}+" aria-label="Agregar ${lab.toLowerCase()}">${svg('plus', 15)}</button></span>`;
+  const look = v => `<svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true">${v === 1 ? '<path d="M1 5H21" stroke="var(--c)" stroke-width="2"/><path d="M1 10H21M1 15H21" stroke="currentColor" stroke-opacity=".35"/>' : v === 2 ? '<path d="M1 1H21V6H1Z" fill="var(--c)" fill-opacity=".55"/><path d="M1 10.500H21M1 15H21" stroke="currentColor" stroke-opacity=".35"/>' : '<path d="M8 1H21V3H8Z" fill="var(--c)"/><path d="M8 5H14V15H8Z" fill="var(--c)" fill-opacity=".4"/><path d="M15 5H21V15H15Z" fill="var(--c)" fill-opacity=".2"/><path d="M1 6H6M1 10H6M1 14H6" stroke="currentColor" stroke-opacity=".4"/>'}</svg>`;
+  tbBar.style.setProperty('--c', normHex(s.color) || '#5b6b7a');
+  tbBar.innerHTML = step(s.lg ? 'Color' : 'Fila', 'r') + (s.lg ? '' : step('Columna', 'c') +
+    `<span class="tbstep tblook">${[1, 2, 3].map(v => `<button type="button" data-tb="v${v}" aria-pressed="${s.tv === v}" aria-label="Estilo ${TB_STYLES[v]}" title="${TB_STYLES[v]}">${look(v)}</button>`).join('')}</span>
+    <button type="button" data-tb="color" aria-expanded="${pal === 'all'}"><i class="tbdot" style="background:${normHex(s.color) || '#5b6b7a'}"></i>Color</button>
+    <button type="button" data-tb="head" aria-pressed="${!!s.head}">Encabezado</button>
+    ${nw ? `<button type="button" data-tb="cover">${svg('eye', 16)}Tapar</button><button type="button" data-tb="keep">${svg('star', 16)}Guardar formato</button>` : ''}`) +
+    `<button type="button" data-tb="del" aria-label="Eliminar tabla" title="Eliminar tabla">${svg('trash', 15)}</button><button type="button" class="ok" data-tb="ok">${svg('check', 15)}Listo</button>` +
+    (pal != null ? colorPickerHTML('tb', pal === 'all' ? s.color : s.lg[pal], 'pen1') : '');
+  tbBar.hidden = false; placeTbBar(box);
 }
 function layoutTableEditor(box){
   const { p, s } = tbEdit, G = tableGeom(s), pc = (v, t) => v / t * 100 + '%';
   Object.assign(box.style, { left:pc(G.x0, p.wPt), top:pc(G.y0, p.hPt), width:pc(G.W, p.wPt), height:pc(G.H, p.hPt) });
   box.querySelectorAll('textarea').forEach(ta => { const r = +ta.dataset.r, c = +ta.dataset.c; Object.assign(ta.style, { left:pc(G.xs[c] - G.x0, G.W), top:pc(G.ys[r] - G.y0, G.H), width:pc(G.xs[c + 1] - G.xs[c], G.W), height:pc(G.ys[r + 1] - G.ys[r], G.H) }); });
+  box.querySelectorAll('.lgsw').forEach(b => { const r = +b.dataset.lgr, k = p.cssW / p.wPt; Object.assign(b.style, { left:TB_PAD * k + 'px', top:(G.ys[r] - G.y0 + s.size * .5) * k + 'px', width:(LG_W - 7) * k + 'px', height:s.size * .95 * k + 'px' }); });
   box.querySelectorAll('.tbh').forEach(h => { const i = +h.dataset.tbh.slice(1); if (h.dataset.tbh[0] === 'c') h.style.left = pc(G.xs[i] - G.x0, G.W); else h.style.top = pc(G.ys[i] - G.y0, G.H); });
 }
 function placeTbBar(box){
   const r = box.getBoundingClientRect();
+  tbBar.style.left = '8px'; /* measured from the edge, so it can use the whole width */
   tbBar.style.left = clamp(r.left + r.width / 2 - tbBar.offsetWidth / 2, 8, innerWidth - tbBar.offsetWidth - 8) + 'px';
-  const top = r.top - tbBar.offsetHeight - 38;
-  tbBar.style.top = (top > 60 ? top : Math.min(innerHeight - tbBar.offsetHeight - 70, r.bottom + 14)) + 'px';
+  const h = tbBar.offsetHeight, top = r.top - h - 38, end = innerHeight - 66;
+  tbBar.style.top = (top > 60 ? top : r.bottom + 14 + h <= end ? r.bottom + 14 : Math.max(8, end - h)) + 'px';
 }
-tbBar.addEventListener('pointerdown', e => e.preventDefault());
+tbBar.addEventListener('pointerdown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 tbBar.addEventListener('click', e => {
   const b = e.target.closest('[data-tb]'); if (!b || !tbEdit) return;
   const s = tbEdit.s, a = b.dataset.tb, G = tableGeom(s);
   const rowH = G.H / s.rows, colW = G.W / s.cols;
   if (a === 'ok'){ commitTable(); return; }
+  if (a === 'color'){ tbEdit.pal = tbEdit.pal === 'all' ? null : 'all'; paintTbBar(document.querySelector('.tbedit')); return; }
+  if (a === 'cover'){ const { p } = tbEdit, i = p.strokes.indexOf(tbEdit.ref); commitTable(); if (p.strokes[i]){ showEyes(p, p.strokes[i]); toast('Toca el ojo de la columna que quieres tapar'); } return; }
+  if (a === 'keep'){
+    const f = s.cells.slice(1).map(r => r[0]), h = s.cells[0].slice(), n = (h.filter(Boolean).slice(0, 2).join(' · ') || 'Mi cuadro').slice(0, 24);
+    prefs.myTbs.unshift({ id:newId(), n, h, f, tv:s.tv || 1, color:normHex(s.color) || '#7cb098', head:!!s.head, size:s.size, ff:s.ff, cw:s.cw ? s.cw.slice() : null, w:r2(G.W) }); if (prefs.myTbs.length > 12) prefs.myTbs.length = 12;
+    savePrefs(); toast(`Guardado como «${n}». Está en Tabla → Cuadros.`); return;
+  }
   if (a === 'del'){ const t = tbEdit; tbEdit = null; closeTableUI(); t.p.strokes = t.p.strokes.filter(x => x !== t.ref); t.p.editingTable = null; if (!t.isNew){ t.p.doc.undo.push({ k:'snap', page:t.p, before:t.before, after:t.p.strokes.slice() }); t.p.doc.redo.length = 0; } drawInk(t.p); renderRail(); save(); toast('Tabla eliminada'); return; }
   const rowsAbs = G.ys.slice(1).map((y, j) => y - G.ys[j]), colsAbs = G.xs.slice(1).map((x, j) => x - G.xs[j]);
   const setR = A => { const t = A.reduce((m, v) => m + v, 0); s.rh = A.map(v => +(v / t).toFixed(5)); s.pts[1][1] = r2(G.y0 + t); };
   const setC = A => { const t = A.reduce((m, v) => m + v, 0); s.cw = A.map(v => +(v / t).toFixed(5)); s.pts[1][0] = r2(G.x0 + t); };
-  if (a === 'r+'){ s.rows++; s.cells.push(Array(s.cols).fill('')); setR(rowsAbs.concat([rowsAbs[rowsAbs.length - 1] || rowH])); }
-  if (a === 'r-' && s.rows > 1){ s.rows--; s.cells.pop(); setR(rowsAbs.slice(0, -1)); }
-  if (a === 'c+'){ const room = tbEdit.p.wPt - 4 - G.x0 - G.W, nw = Math.max(18, Math.min(colW, room)); s.cols++; s.cells.forEach(r => r.push('')); const A = colsAbs.concat([nw]); if (room < nw){ const f = (tbEdit.p.wPt - 4 - G.x0) / (G.W + nw); A.forEach((v, j) => A[j] = v * f); } setC(A); }
-  if (a === 'c-' && s.cols > 1){ s.cols--; s.cells.forEach(r => r.pop()); setC(colsAbs.slice(0, -1)); }
-  if (a === 'head') s.head = s.head ? null : (prefs.tools.table.color || '#7cb098');
-  renderTableEditor();
+  /* next to the cell where you are; at the end if none was touched */
+  const at = tbEdit.at, ri = at ? Math.min(at[0], s.rows - 1) : s.rows - 1, ci = at ? Math.min(at[1], s.cols - 1) : s.cols - 1; let go = null;
+  if (a === 'r+'){ if (s.rows >= 40) return; const nh = s.size * 2.4; s.rows++; s.cells.splice(ri + 1, 0, Array(s.cols).fill('')); if (s.lg) s.lg.splice(ri + 1, 0, ['#ffa9ba', '#9ad4bc', '#ffcc80', '#b5bef5', '#ffe2a6', '#c9b6cb'].find(c => !s.lg.includes(c)) || '#cfd4da'); rowsAbs.splice(ri + 1, 0, s.tv || s.lg ? nh : rowsAbs[ri] || rowH); setR(rowsAbs); if (at) go = [ri + 1, ci]; }
+  if (a === 'r-' && s.rows > 1){ s.rows--; s.cells.splice(ri, 1); if (s.lg) s.lg.splice(ri, 1); rowsAbs.splice(ri, 1); setR(rowsAbs); if (at) go = [Math.min(ri, s.rows - 1), ci]; }
+  if (a === 'c+'){ const room = tbEdit.p.wPt - 4 - G.x0 - G.W, nw = Math.max(18, Math.min(colW, room)); if (s.cols >= 12) return; s.cols++; s.cells.forEach(r => r.splice(ci + 1, 0, '')); const A = colsAbs.slice(); A.splice(ci + 1, 0, nw); if (at) go = [ri, ci + 1]; if (room < nw){ const f = (tbEdit.p.wPt - 4 - G.x0) / (G.W + nw); A.forEach((v, j) => A[j] = v * f); } setC(A); }
+  if (a === 'c-' && s.cols > 1){ s.cols--; s.cells.forEach(r => r.splice(ci, 1)); colsAbs.splice(ci, 1); setC(colsAbs); if (at) go = [ri, Math.min(ci, s.cols - 1)]; }
+  if (a === 'head') s.head = s.head ? null : (s.tv ? s.color : prefs.tools.table.color || '#7cb098');
+  if (/^v[123]$/.test(a)){ if (!s.tv && s.head) s.color = s.head; s.tv = +a[1]; prefs.tools.table.tv = s.tv; savePrefs(); }
+  if (go) tbEdit.at = go; growRows(s, tbEdit.p);
+  renderTableEditor(go || (at && [ri, ci]));
 });
 function closeTableUI(){ document.querySelectorAll('.tbedit').forEach(e => e.remove()); tbBar.hidden = true; }
 function commitTable(){
@@ -4741,15 +4937,18 @@ function commitTable(){
   closeTableUI();
   const { p, s, ref } = t, i = p.strokes.indexOf(ref);
   p.editingTable = null;
+  growRows(s, p); if (s.lg){ prefs.legend = s.lg.map((c, j) => [c, (s.cells[j] || [])[0] || '']); savePrefs(); }
   const n = Object.assign({}, s, { cells:s.cells.map(r => r.slice()) });
   if (i >= 0) p.strokes[i] = n; else p.strokes.push(n);
   if (t.isNew || JSON.stringify(t.orig) !== JSON.stringify(n)){ p.doc.undo.push({ k:'snap', page:p, before:t.before, after:p.strokes.slice() }); p.doc.redo.length = 0; }
   drawInk(p); renderRail();
+  if (t.back && tool === 'table') setTool(t.back); /* placed: back to the pen, so the next touch writes instead of adding another table */
   if (p.doc === doc) save();
 }
 document.addEventListener('pointerdown', e => {
-  if (!tbEdit || e.target.closest('.tbedit') || e.target.closest('.tbbar')) return;
+  if (!tbEdit || e.target.closest('.tbedit') || e.target.closest('.tbbar') || e.target.closest('.cpwrap')) return;
   commitTable();
+  if (viewer.contains(e.target)){ e.preventDefault(); e.stopPropagation(); } /* this touch only closes the editor */
 }, true);
 
 /* letters: pretty fonts for text boxes, tables and converted handwriting (the PDF keeps a standard font) */
@@ -4878,7 +5077,7 @@ function quickColors(){
   (Array.isArray(prefs.recent) ? prefs.recent : []).forEach(add); ['pen1', 'pen2', 'hl'].forEach(t => add(prefs.tools[t].color)); favOf('pen1').forEach(add);
   return L.slice(0, 6);
 }
-const recolorOne = (s, c) => s.t === 'stk' ? s : Object.assign({}, s, { color:c }, s.t === 'table' && s.head ? { head:c } : null);
+const recolorOne = (s, c) => s.t === 'stk' || s.lg ? s : Object.assign({}, s, { color:c }, s.t === 'table' && s.head ? { head:c } : null);
 function recolorSel(c){
   if (!lsel || lsel.locked || lsel.zone) return;
   const p = lsel.p, before = p.strokes.slice();
@@ -4919,7 +5118,7 @@ function xfStroke(s, f, k){
   }
   if (s.t === 'table'){
     const w = (s.pts[1][0] - s.pts[0][0]) * k, h = (s.pts[1][1] - s.pts[0][1]) * k, c = f((s.pts[0][0] + s.pts[1][0]) / 2, (s.pts[0][1] + s.pts[1][1]) / 2);
-    return Object.assign({}, s, { size:r2(s.size * k), cells:s.cells.map(r => r.slice()), pts:[[r2(c[0] - w / 2), r2(c[1] - h / 2), 0], [r2(c[0] + w / 2), r2(c[1] + h / 2), 0]] });
+    return Object.assign({}, s, s.lg ? { lg:s.lg.slice() } : null, { size:r2(s.size * k), cells:s.cells.map(r => r.slice()), pts:[[r2(c[0] - w / 2), r2(c[1] - h / 2), 0], [r2(c[0] + w / 2), r2(c[1] + h / 2), 0]] });
   }
   const n = Object.assign({}, s, { pts:s.pts.map(q => { const [x, y] = f(q[0], q[1]); return [r2(x), r2(y), r2(q[2] * k)]; }) });
   if (k !== 1 && (s.t === 'hl' || s.t === 'text' || constStyle(s) || s.poly)) n.size = r2(s.size * k);
@@ -5022,7 +5221,7 @@ lassoMenu.addEventListener('click', e => {
 });
 
 /* ---------- stickers: pick one, tap the page to stick it; move, resize and turn it with the handles; saved in the PDF as an image ---------- */
-const STK_PACKS = [{ id:'estudio', name:'Estudio' }, { id:'washi', name:'Washi' }, { id:'flechas', name:'Flechas' }, { id:'mine', name:'Mis stickers' }];
+const STK_PACKS = [{ id:'estudio', name:'Estudio' }, { id:'med', name:'Medicina' }, { id:'washi', name:'Washi' }, { id:'flechas', name:'Flechas' }, { id:'mine', name:'Míos' }];
 const stkData = new Map(), stkImg = new Map(), stkSvgUrl = new Map(), stkWait = new Map();
 if (!Array.isArray(prefs.myStk)) prefs.myStk = [];
 const stkCm = v => (v / 28.35).toFixed(1) + ' cm';
@@ -6734,6 +6933,7 @@ function closeGuide(){ guideWrap.hidden = true; }
 $('#setGuide').addEventListener('click', () => { $('#sheetWrap').hidden = true; openGuide(); });
 $('#guideClose').addEventListener('click', closeGuide);
 window.addEventListener('message', e => { if (e.origin === location.origin && e.data === 'drawsky:closeGuide') closeGuide(); });
+cpHooks.tb = { pick:c => { const t = tbEdit; if (!t) return; if (t.pal === 'all'){ t.s.color = c; if (t.s.head) t.s.head = c; prefs.tools.table.color = c; savePrefs(); } else if (t.s.lg && t.pal != null) t.s.lg[t.pal] = c; pushRecent(c); renderTableEditor(t.at); }, rerender:() => { if (tbEdit) paintTbBar(document.querySelector('.tbedit')); }, visible:() => !tbBar.hidden };
 cpHooks.sel = { pick:c => recolorSel(c), rerender:() => showLassoMenu(), visible:() => !lassoMenu.hidden };
 cpHooks.tape = { pick:c => { prefs.tools.tape.color = c; savePrefs(); renderRail(); renderToolPanel(); }, rerender:() => renderToolPanel(), visible:() => !tpanel.hidden };
 cpHooks.tool = { pick:c => { applyColor(c); renderToolPanel(); }, rerender:() => renderToolPanel(), visible:() => !tpanel.hidden };
@@ -6802,11 +7002,13 @@ function renderToolPanel(){
     h += toggleRow('hlonly', 'Borrar solo resaltado', !!cfg.hlOnly);
     h += `<button type="button" class="btn danger tp-clear" data-tp="clearpage">${svg('trash', 18)}${clearArmed ? 'Toca otra vez para limpiar' : 'Limpiar página'}</button>`;
   } else if (kd === 'table'){
+    h += `<div class="tp-lab wide">Cuadros</div><div class="tbready">${tbReadyList().map(([k, n]) => `<span><button type="button" data-tbr="${esc(k)}">${esc(n)}</button>${k.startsWith('m:') ? `<button type="button" class="x" data-tbx="${esc(k.slice(2))}" aria-label="Quitar ${esc(n)}">${svg('close', 12)}</button>` : ''}</span>`).join('')}</div>`;
+    h += `<div class="seg tp-seg">${Object.entries(TB_STYLES).map(([k, n]) => `<button type="button" data-tbv="${k}" aria-pressed="${(cfg.tv || 1) === +k}">${n}</button>`).join('')}</div>`;
     h += rangeRow('tbRows', 'Filas', 1, 30, 1, cfg.rows, cfg.rows) + rangeRow('tbCols', 'Columnas', 1, 10, 1, cfg.cols, cfg.cols);
     h += rangeRow('tpSize', 'Letra', 6, 24, 1, cfg.size, cfg.size + ' pt');
     h += toggleRow('tbhead', 'Encabezado de color', !!cfg.head);
     h += `<div class="tp-lab wide" style="margin-top:2px">Tipo de letra</div>` + fontChips(cfg.ff, 'data-tfont');
-    h += `<p class="hint" style="margin:0">Toca la hoja para poner una tabla. Toca una tabla con esta herramienta para escribir o agregar filas y columnas. Para moverla o agrandarla, usa el lazo.</p>`;
+    h += `<p class="hint" style="margin:0">Toca un cuadro y aparece en tu hoja. Con cualquier herramienta, toca una tabla con el dedo para tapar columnas o editarla. Para moverla o agrandarla, usa el lazo.</p>`;
     h += paletteHTML(cfg.color);
   } else if (kd === 'stk'){
     h += stickerPanelHTML(cfg);
@@ -6885,6 +7087,9 @@ tpanel.addEventListener('click', e => {
   const cfg = prefs.tools[tool], d = b.dataset;
   if (d.tp === 'close'){ closeToolPanel(); return; }
   if (stickerPanelClick(b) || (tool === 'tape' && tapePanelClick(b))) return;
+  if (d.tbr){ insertReady(d.tbr); return; }
+  if (d.tbx){ prefs.myTbs = prefs.myTbs.filter(t => t.id !== d.tbx); savePrefs(); renderToolPanel(); toast('Formato quitado. Tus tablas no cambian.'); return; }
+  if (d.tbv){ cfg.tv = +d.tbv; savePrefs(); renderToolPanel(); return; }
   if (d.tfont){ cfg.ff = d.tfont; savePrefs(); renderToolPanel(); return; }
   if (d.tp === 'savepen'){ togglePreset(); return; }
   if (d.tp === 'fav'){ toggleFav(); renderToolPanel(); return; }
@@ -7231,7 +7436,7 @@ function makeCorner(){
     if (kd === 'eraser') return { 'Tamaño':num('size', ' px', rg.min, rg.max, 1, 0), 'Solo resaltado':yes('hlOnly'), 'Limpiar página':{ kind:'pick', items:[['clear', clearArmed ? 'Toca otra vez para borrar todo' : 'Limpiar esta página']], cur:() => clearArmed ? 'clear' : '', pick:() => act('clearpage') } };
     if (kd === 'tape') return { Color:COLOR, Ancho:num('w', ' pt', 6, 60, 1, 0, () => cfg().w || 16), 'Mostrar o tapar':{ kind:'pick', items:[['show', 'Mostrar todas'], ['hide', 'Tapar todas']], cur:() => '', pick:k => { tapeAll(k === 'show'); toast(k === 'show' ? 'Todas las cintas descubiertas' : 'Todas las cintas tapadas'); } } };
     if (kd === 'text') return { Color:COLOR, 'Tamaño':num('size', ' pt', rg.min, rg.max, 1, 0) };
-    if (kd === 'table') return { Color:COLOR, Filas:num('rows', '', 1, 30, 1, 0), Columnas:num('cols', '', 1, 10, 1, 0), Letra:num('size', ' pt', rg.min, rg.max, 1, 0), Encabezado:yes('head') };
+    if (kd === 'table') return { Cuadros:{ kind:'pick', items:tbReadyList(), cur:() => '', pick:k => insertReady(k) }, Estilo:{ kind:'pick', items:Object.entries(TB_STYLES), cur:() => String(cfg().tv || 1), pick:k => { cfg().tv = +k; } }, Color:COLOR, Filas:num('rows', '', 1, 30, 1, 0), Columnas:num('cols', '', 1, 10, 1, 0), Letra:num('size', ' pt', rg.min, rg.max, 1, 0), Encabezado:yes('head') };
     return {};
   }
   const curOp = O => O[op[tool]] ? op[tool] : Object.keys(O)[0];
