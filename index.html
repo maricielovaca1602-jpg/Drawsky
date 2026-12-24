@@ -22,6 +22,7 @@
   --wband:#2b3f78; --wdisc:#1a2850; --wacc:#7cc4ff;
   --sel-bg:#1b7bd3; --sel-ink:#ffffff; --sel-line:transparent;
   --shadow:0 8px 28px rgba(19,33,58,.14);
+  --box:#f3ead9; --boxd:#e8dcc5; --boxl:#cfbf9f; --boxt:#6b5236;
   --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --font-display:"Inter",system-ui,-apple-system,sans-serif;
 }
@@ -31,7 +32,8 @@
     --fg:#f2f2f3; --muted:#a3a3a8; --accent:#b3dcee; --accent-ink:#0b0b0c; --sel-bg:#ffffff; --sel-ink:#0b0b0c; --sel-line:#b3dcee;
     --sun:#ffb46e; --danger:#ff7a8a; --desk:#000000; --scrim:rgba(0,0,0,.62);
     --wband:#2c2c30; --wdisc:#161618; --wacc:#b3dcee;
-    --shadow:0 10px 30px rgba(0,0,0,.6); color-scheme:dark;
+    --box:#3b322a; --boxd:#2b251f; --boxl:#5a4c3e; --boxt:#e8dcc9;
+  --shadow:0 10px 30px rgba(0,0,0,.6); color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
@@ -39,7 +41,17 @@
   --fg:#f2f2f3; --muted:#a3a3a8; --accent:#b3dcee; --accent-ink:#0b0b0c; --sel-bg:#ffffff; --sel-ink:#0b0b0c; --sel-line:#b3dcee;
   --sun:#ffb46e; --danger:#ff7a8a; --desk:#000000; --scrim:rgba(0,0,0,.62);
   --wband:#2c2c30; --wdisc:#161618; --wacc:#b3dcee;
+  --box:#3b322a; --boxd:#2b251f; --boxl:#5a4c3e; --boxt:#e8dcc9;
   --shadow:0 10px 30px rgba(0,0,0,.6); color-scheme:dark;
+}
+/* Beige: warm notebook look */
+:root[data-theme="beige"]{
+  --bg:#f7f4ee; --surface:#fcfbf8; --surface-2:#f4efe4; --line:#e5dec9;
+  --fg:#3a2e24; --muted:#75654f; --accent:#80624a; --accent-ink:#ffffff; --sel-bg:#80624a; --sel-ink:#ffffff; --sel-line:transparent;
+  --sun:#c77f35; --danger:#b23a40; --desk:#ece5d7; --scrim:rgba(247,244,238,.7);
+  --wband:#6b523d; --wdisc:#4a382a; --wacc:#f2d3a4;
+  --box:#f0e5d0; --boxd:#e4d5ba; --boxl:#c9b691; --boxt:#6b5236;
+  --shadow:0 6px 20px rgba(90,65,35,.12); color-scheme:light;
 }
 html,body{height:100%;touch-action:pan-x pan-y;overflow:hidden;max-width:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--font-ui);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -795,10 +807,11 @@ input[type=range]{accent-color:var(--accent)}
       </div>
     </div>
     <div class="row">
-      <div class="lab">Tema</div>
+      <div class="lab">Estilo</div>
       <div class="seg" id="themeSeg">
         <button type="button" data-tv="system">Sistema</button>
-        <button type="button" data-tv="light">Claro</button>
+        <button type="button" data-tv="light">Celeste</button>
+        <button type="button" data-tv="beige">Beige</button>
         <button type="button" data-tv="dark">Oscuro</button>
       </div>
     </div>
@@ -839,7 +852,7 @@ input[type=range]{accent-color:var(--accent)}
       <button class="btn" type="button" id="freeSpace">Liberar espacio</button>
     </div>
     <div class="group">
-      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 23-dic-2026 (59)</small></div>
+      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 23-dic-2026 (60)</small></div>
       <p class="hint">Los archivos de Drive se guardan dentro del mismo PDF: tus trazos se ven en Drive desde el celular o la computadora, y en DrawSky siguen siendo editables. Sin internet puedes seguir escribiendo en los archivos que ya abriste; se suben solos cuando vuelve la conexión. Si alguien cambió el archivo en otro lugar, DrawSky guarda tus trazos como copia para no pisar nada. Los cuadernos y PDFs de la tableta se suben con "Subir a Drive" a una carpeta llamada DrawSky.</p>
     </div>
   </section>
@@ -7329,7 +7342,7 @@ window.addEventListener('pagehide', () => { docs.forEach(flushSave); saveView();
 /* ---------- Mazos (study decks), in mazos.js ---------- */
 function commitEdits(){ clearLasso(); if (textEdit) commitText(); if (tbEdit) commitTable(); }
 const mz = window.DSMazos({ $, esc, svg, toast, clamp, newId, prefs, savePrefs, docs, SVGNS, DRIVE, doc:() => doc, tool:() => tool, setTool, newDoc, makePage, releasePage, addDoc, switchTo, showHome, renderTabs, updateDocMeta, scrollToPage, viewCenter, pasteImage,
-  drawStroke, renderBase, tplImage, stkPreload, stkLoad, stkData, stkAdopt, tapeEl, tapeHit, tapeShown, xfStroke, gfetch, driveUpload, driveFolder, tokenOk, withToken, requestToken, account,
+  drawStroke, renderBase, tplImage, stkPreload, stkLoad, stkData, stkAdopt, tapeEl, tapeHit, tapeShown, xfStroke, textBox, makeText, gfetch, driveUpload, driveFolder, tokenOk, withToken, requestToken, account,
   commit:commitEdits, flush:flushSave, remount:() => { mountDoc(); layout(); renderRail(); },
   stkHas:async k => stkData.has(k) || !!(await idb.get('stk:' + k.slice(2))),
   stkDrop:async k => { stkData.delete(k); stkImg.delete(k); stkWait.delete(k); await idb.del('stk:' + k.slice(2)); },
