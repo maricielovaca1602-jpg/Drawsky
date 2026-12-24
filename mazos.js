@@ -40,13 +40,14 @@ const getAll = s => tx([s], 'readonly', t => t.objectStore(s).getAll());
 const getOne = (s, id) => tx([s], 'readonly', t => t.objectStore(s).get(id));
 
 /* ---------- state ---------- */
-const decks = new Map(), cards = new Map(), prog = new Map(), bodies = new Map(), thumbs = new Map();
+const decks = new Map(), cards = new Map(), prog = new Map(), bodies = new Map(), thumbs = new Map(), days = new Map(); /* days: what was studied each day, one record per device, plus the goal */
 let ready = null, loaded = false, kv = { id:'sync' };
 let on = false, view = 'box', cur = null, saveSt = 'ok', driveSt = '';
 function load(){
   return ready || (ready = (async () => {
     await replay();
-    const [d, c, p, k] = await Promise.all([getAll('decks'), getAll('cards'), getAll('prog'), getOne('kv', 'sync')]);
+    const [d, c, p, k, x] = await Promise.all([getAll('decks'), getAll('cards'), getAll('prog'), getOne('kv', 'sync'), getAll('kv')]);
+    x.forEach(r => { if (r.id !== 'sync') days.set(r.id, r); });
     d.forEach(x => decks.set(x.id, x)); c.forEach(x => cards.set(x.id, x)); p.forEach(x => { if (!x.void) prog.set(x.id, x); });
     if (k) kv = k;
     loaded = true;
@@ -75,7 +76,7 @@ async function pump(){
 /* the app is closing with something still on its way to the database: leave it written in the quick storage, which does not wait */
 const JKEY = 'drawsky:mz:journal';
 function journal(){
-  const L = flying.concat([...pend.entries()]).map(x => x[1]).filter(b => b.store !== 'kv'); if (!L.length) return;
+  const L = flying.concat([...pend.entries()]).map(x => x[1]).filter(b => b.rec.id !== 'sync'); if (!L.length) return;
   try { localStorage.setItem(JKEY, JSON.stringify(L)); } catch(e){ console.warn(e); }
 }
 window.addEventListener('pagehide', () => { A.docs.forEach(d => { if (d.kind === 'card') A.flush(d); }); journal(); });
@@ -132,6 +133,81 @@ const daysTo = p => Math.max(1, Math.round((p.due - dayOf(Date.now())) / DAY));
 const options = p => ({ 1:nextProg(p, 1), 2:nextProg(p, 2), 3:nextProg(p, 3) });
 const ivTxt = n => n <= 1 ? 'mañana' : n < 45 ? `en ${n} días` : n < 365 ? `en ${Math.round(n / 30)} meses` : `en ${(n / 365).toFixed(1).replace('.0', '')} años`;
 const dueTxt = c => { const p = prog.get(c.id); if (!p) return 'Nueva'; return p.due <= Date.now() ? 'Toca hoy' : 'Vuelve ' + ivTxt(daysTo(p)); };
+
+/* ---------- what was studied: goal, streak, statistics ---------- */
+const pad = n => String(n).padStart(2, '0');
+const dayStr = t => { const d = new Date(dayOf(t)); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const DEV = (() => { let v = null; try { v = localStorage.getItem('drawsky:mz:dev'); if (!v){ v = newId(); localStorage.setItem('drawsky:mz:dev', v); } } catch(e){} return v || newId(); })();
+function addDay(delta, sign = 1){
+  const d = dayStr(Date.now()), id = 'day:' + d + ':' + DEV, r = Object.assign({ id, d, n:0, no:0, du:0, ok:0, pom:0, min:0 }, days.get(id));
+  for (const k in delta) r[k] = Math.max(0, r[k] + sign * delta[k]);
+  r.t = Date.now(); days.set(id, r); put('kv', r); markSync(20000);
+}
+function daySum(d){ const o = { n:0, no:0, du:0, ok:0, pom:0, min:0 }; for (const r of days.values()) if (r.d === d) for (const k in o) o[k] += +r[k] || 0; return o; }
+const today = () => daySum(dayStr(Date.now()));
+const goal = () => { const g = days.get('set:goal'); return g ? g.v : 60; };
+function setGoal(v){ const r = { id:'set:goal', v:clamp(Math.round(v) || 60, 1, 999), t:Date.now() }; days.set(r.id, r); put('kv', r); markSync(8000); }
+const lastDays = n => Array.from({ length:n }, (_, i) => dayStr(dayOf(Date.now()) - (n - 1 - i) * DAY + 36e5 * 6));
+function streak(){ let n = 0, t = dayOf(Date.now()) + 36e5 * 6; const did = x => { const s = daySum(dayStr(x)); return s.n + s.no + s.du + s.ok > 0; }; if (!did(t)) t -= DAY; while (did(t)){ n++; t -= DAY; } return n; }
+const isDom = c => { const p = prog.get(c.id); return !!p && !isErr(c) && (p.iv || 0) >= 15; };
+
+/* ---------- Pomodoro: every time is hers to set ---------- */
+const TK = 'drawsky:mz:pomo', PH = { w:'Estudio', b:'Descanso', l:'Descanso largo' };
+const T = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(TK)); } catch(e){} v = v || {}; return Object.assign({ ph:'w', run:false, end:0, left:null, n:0 }, v, { cfg:Object.assign({ w:25, b:5, l:15, every:4, auto:true }, v.cfg) }); })();
+if (T.left == null) T.left = T.cfg.w * 6e4;
+const tSave = () => { try { localStorage.setItem(TK, JSON.stringify(T)); } catch(e){} };
+const tFull = () => T.cfg[T.ph] * 6e4, tLeft = () => T.run ? Math.max(0, T.end - Date.now()) : T.left;
+const mmss = ms => { const x = Math.ceil(ms / 1000); return pad(Math.floor(x / 60)) + ':' + pad(x % 60); };
+const tFresh = () => !T.run && T.left >= tFull();
+let actx = null, tInt = 0, lock = null;
+function tGo(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e){} if (T.left <= 0) T.left = tFull(); if (T.left >= tFull()) T.tot = T.cfg[T.ph]; T.end = Date.now() + T.left; T.run = true; tSave(); tTick(); wake(); paintT(); }
+function tPause(){ T.left = tLeft(); T.run = false; tSave(); wake(); paintT(); }
+function tReset(){ T.run = false; T.left = tFull(); tSave(); wake(); paintT(); }
+function tPhase(ph, go){ T.ph = ph; T.run = false; T.left = tFull(); if (go) tGo(); else { tSave(); wake(); paintT(); } }
+function tTick(){
+  clearInterval(tInt); if (!T.run) return;
+  const f = () => { if (!T.run){ clearInterval(tInt); return; } if (Date.now() >= T.end) tDone(); else paintClock(); };
+  tInt = setInterval(f, 500); f();
+}
+async function tDone(){
+  const late = Date.now() - T.end > 6e4, was = T.ph, min = T.tot || T.cfg.w; T.run = false; clearInterval(tInt);
+  if (was === 'w'){ T.n++; T.ph = T.n % T.cfg.every === 0 ? 'l' : 'b'; } else T.ph = 'w';
+  T.left = tFull(); tSave(); if (R && was === 'w') R.rest = true;
+  if (was === 'w'){ await load().catch(() => {}); if (loaded) addDay({ pom:1, min }); }
+  chime(); toast(was === 'w' ? `Terminó tu tiempo de estudio. Descansa ${plural(T.cfg[T.ph], 'minuto', 'minutos')}.` : 'Se acabó el descanso. ¡A seguir!');
+  if (T.cfg.auto && !late) tGo(); else { wake(); paintT(); }
+  if (on && !R && !menuOpen() && view !== 'timer') render();
+}
+function chime(){
+  try { navigator.vibrate && navigator.vibrate([200, 90, 200]); } catch(e){}
+  if (!actx) return; try { [0, .22, .44].forEach((d, i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + d; o.frequency.value = [660, 784, 988][i]; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .5); o.start(t); o.stop(t + .55); }); } catch(e){}
+}
+/* the screen stays on while the clock runs inside Mazos */
+async function wake(){ try { if (T.run && !lock && (on || R) && document.visibilityState === 'visible' && navigator.wakeLock){ lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!T.run && lock){ const l = lock; lock = null; await l.release(); } } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && T.run){ tTick(); wake(); } });
+function paintClock(){ const v = mmss(tLeft()), p = 1 - tLeft() / tFull(); document.querySelectorAll('[data-clock]').forEach(e => { e.textContent = v; }); document.querySelectorAll('[data-cring]').forEach(e => { e.setAttribute('stroke-dashoffset', 100 * (1 - clamp(p, 0, 1))); e.style.opacity = p > .002 ? 1 : 0; }); }
+function tBtns(small){ return `<button type="button" class="btn primary" data-t="${T.run ? 'pause' : 'go'}">${T.run ? 'Pausar' : tFresh() ? 'Iniciar' : 'Continuar'}</button><button type="button" class="btn" data-t="reset" ${tFresh() ? 'disabled' : ''}>Reiniciar</button>${small ? '' : `<button type="button" class="btn" data-t="skip">${T.ph === 'w' ? 'Pasar al descanso' : 'Saltar descanso'}</button>`}`; }
+function paintT(){
+  document.querySelectorAll('[data-tph]').forEach(e => { e.textContent = PH[T.ph]; });
+  document.querySelectorAll('[data-tb]').forEach(e => { e.innerHTML = tBtns(e.dataset.tb === 's'); });
+  document.querySelectorAll('[data-dots]').forEach(e => { e.innerHTML = dots(); }); paintClock(); paintRest();
+}
+const dots = () => { const k = T.n % T.cfg.every || (T.ph === 'l' ? T.cfg.every : 0); return Array.from({ length:T.cfg.every }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join(''); };
+function setCfg(k, v){ const fresh = tFresh(); T.cfg[k] = v; if (fresh) T.left = tFull(); tSave(); paintT(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-t]'); if (!b || b.disabled) return; const a = b.dataset.t;
+  if (a === 'go') tGo(); else if (a === 'pause') tPause(); else if (a === 'reset') tReset();
+  else if (a === 'skip'){ const r = T.run; tPhase(T.ph === 'w' ? 'b' : 'w', r); }
+});
+/* number field with − and +, and any value typed by hand */
+const LIM = { w:[1, 180], b:[1, 60], l:[1, 90], every:[1, 12], goal:[1, 999] };
+const num = (k, l, v, u) => `<div class="nf"><label for="nf-${k}">${l}</label><div><button type="button" data-inc="${k}" data-d="-1" aria-label="Menos ${l}">${svg('minus', 18)}</button><input type="number" inputmode="numeric" id="nf-${k}" data-num="${k}" min="${LIM[k][0]}" max="${LIM[k][1]}" value="${v}"><button type="button" data-inc="${k}" data-d="1" aria-label="Más ${l}">${svg('plus', 18)}</button><span>${u}</span></div></div>`;
+function numbers(box, set){
+  const val = (k, v) => clamp(Math.round(+v) || LIM[k][0], LIM[k][0], LIM[k][1]);
+  box.addEventListener('click', e => { const b = e.target.closest('[data-inc]'); if (!b) return; const i = box.querySelector(`[data-num="${b.dataset.inc}"]`); i.value = val(b.dataset.inc, +i.value + +b.dataset.d); set(b.dataset.inc, +i.value); });
+  box.addEventListener('input', e => { const k = e.target.dataset.num; if (k && +e.target.value >= LIM[k][0]) set(k, val(k, e.target.value)); });
+  box.addEventListener('change', e => { const k = e.target.dataset.num; if (k){ e.target.value = val(k, e.target.value); set(k, +e.target.value); } });
+}
 
 /* ---------- card contents ---------- */
 const blankPage = (shape, tpl) => ({ src:{ kind:'blank' }, w:SHAPES[shape].w, h:SHAPES[shape].h, tpl:tpl || null, strokes:[] });
@@ -327,6 +403,25 @@ button.rs{position:relative}button.rs::after{content:"";position:absolute;inset:
 .mzr-top .t small{font-family:ui-monospace,"Roboto Mono",monospace}.mzr-top .t strong{display:flex;gap:8px;align-items:center;justify-content:center}.mzr-top .t strong span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .mzr-top [aria-pressed="true"] svg{fill:#ffd45e}
 .mz-sheet textarea{font:inherit;font-weight:500;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);resize:vertical;user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box}
+.mz-top .seg{overflow-x:auto;scrollbar-width:none;max-width:100%}.mz-top .seg button{white-space:nowrap;min-height:38px}
+.nf{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}.nf label{font-weight:600;font-size:14.5px}.nf>div{display:flex;align-items:center;gap:6px}.nf span{color:var(--muted);font-size:13px;min-width:44px}
+.nf button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;padding:0}
+.nf input{width:62px;height:44px;box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);text-align:center;font:700 17px/1 ui-monospace,"Roboto Mono",monospace;-moz-appearance:textfield;user-select:text;-webkit-user-select:text}.nf input::-webkit-inner-spin-button{display:none}
+.clock{font:700 26px/1 ui-monospace,"Roboto Mono",monospace;font-variant-numeric:tabular-nums}
+.ring{position:relative;display:grid;place-items:center;flex:none}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:9;stroke:var(--line)}.ring circle+circle{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .4s}.ring>div{position:absolute;text-align:center}
+.bx-m{padding:0 14px 12px;border-bottom:1px solid var(--line);margin-bottom:10px}.bx-m button.gl{display:flex;width:100%;align-items:center;gap:12px;border:0;background:none;padding:2px 0;text-align:left;min-height:62px}.bx-m .gl b{display:block;font:700 20px/1.2 ui-monospace,"Roboto Mono",monospace}.bx-m small{color:var(--muted);font-weight:600;font-size:12.5px}
+.bx-m .pm{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 9px}.bx-m .tb{display:flex;gap:6px}.bx-m .tb .btn{flex:1;justify-content:center;padding:0 6px;font-size:13px}
+.st{max-width:940px;margin:0 auto}.mz .st h3,.tm h3{font-size:16px;margin:26px 0 10px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:8px}.kp>*{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;text-align:left}.kp small{color:var(--muted);font-weight:600;font-size:12.5px;display:block}.kp b{font-size:27px;line-height:1.25;display:block}.kp em{font-style:normal;font-size:12.5px;color:var(--muted)}
+.dc{display:flex;align-items:flex-end;gap:2px;height:150px;position:relative;border-bottom:1px solid var(--line);margin-top:24px}.dc button{flex:1;height:100%;border:0;background:none;padding:0;display:flex;align-items:flex-end;justify-content:center}.dc button i{width:min(24px,70%);background:var(--accent);border-radius:4px 4px 0 0;min-height:0}.dc button:hover i,.dc button:focus-visible i{opacity:.75}
+.dc .gline{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted);pointer-events:none}.dc .gline span{position:absolute;right:0;bottom:3px;font-size:12px;color:var(--muted);background:var(--bg);padding:0 4px;font-weight:600}
+.dx{display:flex;gap:2px;font-size:11.5px;color:var(--muted);padding-top:5px}.dx span{flex:1;text-align:center}.dtip{min-height:22px;font-size:13.5px;font-weight:600;margin-top:8px}
+.br{display:grid;grid-template-columns:minmax(120px,230px) minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:9px 0;border:0;border-bottom:1px solid var(--line);background:none;width:100%;text-align:left;font-size:14.5px}.br strong{display:flex;gap:9px;align-items:center;font-weight:600;overflow-wrap:anywhere}.br .tr{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.br .tr i{display:block;height:100%;background:var(--c,var(--accent));border-radius:5px}.br small{color:var(--muted);font-size:12.5px;text-align:right;min-width:150px;font-weight:600}
+.tm{max-width:820px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.tm section{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px 20px}.tm h3{margin:0 0 8px}.tm .face{display:flex;flex-direction:column;align-items:center;gap:16px}.tm .face .ring{width:min(240px,60vw)}.tm .face .clock{font-size:44px}.tm .tb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.dots{display:flex;gap:7px;justify-content:center;margin-top:10px}.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box}.dots i.on{background:var(--accent)}
+.tm .row{padding:10px 0}
+.mzr-rest{position:absolute;inset:0;z-index:45;background:var(--desk);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}.mzr-rest .clock{font-size:64px}.mzr-rest strong{font-size:20px}.mzr-rest .tb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.mzr-top .pmx{font-family:ui-monospace,"Roboto Mono",monospace;font-variant-numeric:tabular-nums}
+@media (max-width:700px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}.tm{grid-template-columns:minmax(0,1fr)}.br{grid-template-columns:minmax(0,1fr) auto}.br .tr{grid-column:1/-1;order:3}.br small{min-width:0}}
 @media (max-width:900px){.bx,.bx.nl,.bx.nr,.bx.nl.nr{display:block;overflow:auto;padding:4px 12px 40px}.bx-p{overflow:visible;margin-bottom:14px}.bx-s{overflow:visible}.bx-c{padding:26px 0 20px}.bx.nl .bx-l header,.bx.nr .bx-r header{padding:4px 4px 4px 14px}.bx.nl .bx-l header span,.bx.nr .bx-r header span{display:inline}.mzr-top .lbl2{display:none}}
 @media (max-width:640px){.mz-grid,.mz-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.mz-top{padding:12px 12px 8px}.mz-body{padding:4px 12px 60px}.mz-crumbs{padding:0 12px 4px}.mzr-foot .btn{min-width:0;flex:1}.mzr-top .btn span{display:none}.mzr-st{width:150px}.mzr-st .p{width:140px;height:100px}}
 @media (prefers-reduced-motion:reduce){.mzr-c,.mzr-f,.mzr-mesa{transition-duration:.01s;animation-duration:.01s}}
@@ -349,7 +444,7 @@ async function show(deckId, v){
   if (cur && view === 'box') view = 'decks';
   A.renderTabs(); $('#docName').textContent = 'Mazos'; $('#docMeta').textContent = '';
   if (!loaded) root.innerHTML = '<div class="mz-empty">Abriendo tus mazos…</div>';
-  try { await load(); }
+  try { await load(); wake(); }
   catch(e){ console.warn(e); root.innerHTML = '<div class="mz-empty"><strong>No pude abrir tus mazos</strong><span>No se borró nada. La tableta no dejó leer la memoria del navegador.</span><button type="button" class="btn primary" data-a="retry">Reintentar</button></div>'; return; }
   render(); markSync(1500, true);
 }
@@ -380,11 +475,11 @@ function render(){
   const d = cur && decks.get(cur), all = d ? cardsUnder(tree(d.id)) : allCards(), due = all.filter(isDue).length;
   let h = '<div class="mz-top">';
   if (d) h += `<button type="button" class="btn back-btn" data-a="up" aria-label="Volver">${svg('left', 18)}</button><h2>${esc(d.name)}</h2><button type="button" class="mz-star" style="position:static;color:var(--muted)" data-star="${d.id}" aria-pressed="${!!d.fav}" aria-label="${d.fav ? 'Quitar de Mis favoritos' : 'Agregar a Mis favoritos'}">${svg('star', 24)}</button>${seal(rOf(d.id), `data-seal="${d.id}"`)}`;
-  else h += `<div class="seg"><button type="button" data-v="box" aria-pressed="${view === 'box'}">Mi Caja</button><button type="button" data-v="decks" aria-pressed="${view === 'decks'}">Mis mazos</button><button type="button" data-v="fav" aria-pressed="${view === 'fav'}">Favoritos</button><button type="button" data-v="trash" aria-pressed="${view === 'trash'}">Papelera</button></div>`;
+  else h += `<div class="seg">${[['box', 'Mi Caja'], ['decks', 'Mis mazos'], ['stats', 'Estadísticas'], ['timer', 'Temporizador']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === (view === 'fav' || view === 'trash' ? 'decks' : view)}">${l}</button>`).join('')}</div>`;
   h += '<span class="mz-sp"></span>';
-  if ((view !== 'trash' && view !== 'box') || d){
+  if (view === 'decks' || view === 'fav' || d){
     if (all.length && (d || view === 'fav')) h += `<button type="button" class="btn${d ? '' : ' primary'}" data-a="review">${svg('cards', 18)}Repasar${due ? ` (${due})` : ''}</button>`;
-    if (!d) h += `<button type="button" class="btn${all.length ? '' : ' primary'}" data-a="newdeck">${svg('plus', 18)}Especialidad</button>`;
+    if (!d) h += `<button type="button" class="btn" data-a="io">${svg('folder', 18)}Importar / exportar</button><button type="button" class="btn primary" data-a="newdeck">${svg('plus', 18)}Especialidad</button>`;
     else { if (level(d.id) < MAX_LEVEL) h += `<button type="button" class="btn" data-a="newdeck">${svg('plus', 18)}Tema</button>`; h += `<button type="button" class="btn primary" data-a="newcard">${svg('plus', 18)}Tarjeta</button>`; }
   }
   h += '</div>';
@@ -393,7 +488,13 @@ function render(){
     root.innerHTML = h.replace('<span class="mz-sp"></span>', '<span class="mz-sp"></span><button type="button" class="mz-sync"></button>') + boxHtml(); root.dataset.at = 'box';
     if (keepBox != null) root.querySelector('.bx-l .bx-s').scrollTop = keepBox; paintSync(); watchThumbs(root); return;
   }
-  h += '<div class="mz-body"><button type="button" class="mz-sync"></button>';
+  if (!d && (view === 'stats' || view === 'timer')){
+    root.innerHTML = h.replace('<span class="mz-sp"></span>', '<span class="mz-sp"></span><button type="button" class="mz-sync"></button>') + `<div class="mz-body">${view === 'stats' ? statsHtml() : timerHtml()}</div>`;
+    root.dataset.at = view + cur; root.querySelector('.mz-body').scrollTop = st; paintSync(); return;
+  }
+  h += '<div class="mz-body">';
+  if (!d) h += `<div class="chips" style="display:flex;gap:7px;margin:0 0 2px">${[['decks', 'Todos'], ['fav', 'Favoritos'], ['trash', 'Papelera']].map(([v, l]) => `<button type="button" class="cb" data-v="${v}" aria-pressed="${view === v}">${l}</button>`).join('')}</div>`;
+  h += '<button type="button" class="mz-sync"></button>';
   if (d){
     const sub = kids(d.id), cs = cardsIn(d.id);
     if (sub.length) h += `<div class="mz-sec">Temas</div><div class="mz-grid">${sub.map(x => deckTile(x)).join('')}</div><div class="mz-sec">Tarjetas de aquí</div>`;
@@ -439,9 +540,39 @@ function boxHtml(){
       <div class="bx-go"><button type="button" class="btn primary" data-a="go" ${L.length ? '' : 'disabled'}>Estudiar selección (${L.length})</button></div></section>
     <section class="bx-c"><div class="tray"><div class="tabs2">${rTabs(cnt, r, 'button')}</div><div class="back" style="top:18px"></div>
       ${top ? `<div class="pc"></div><button type="button" class="pc" data-a="go" aria-label="Estudiar selección"><img alt="" data-th="${top.id}"></button>` : `<div class="pc"><span style="padding:0 20px 22%;font-size:15px">${none}</span></div>`}<div class="lip">${L.length ? plural(L.length, 'tarjeta lista', 'tarjetas listas') : 'Mi caja de estudio'}</div></div></section>
-    <section class="bx-p bx-r" aria-label="Próximas tarjetas"><header><span>Próximas</span><button type="button" data-bside="mzNr" aria-label="${P.mzNr ? 'Mostrar' : 'Contraer'} el panel">${svg(P.mzNr ? 'left' : 'right', 20)}</button></header>
-      <div class="bx-s bx-nx">${boxOrd() === 'mix' ? '<p class="hint">En orden aleatorio, la siguiente es sorpresa.</p>' : L.slice(0, 8).map(c => `<div><img alt="" data-th="${c.id}">${seal(rOf(c.deck))}<span>${esc(c.name)}</span></div>`).join('') || '<p class="hint">Aquí verás las que siguen.</p>'}</div></section></div>`;
+    <section class="bx-p bx-r" aria-label="Tu día"><header><span>Tu día</span><button type="button" data-bside="mzNr" aria-label="${P.mzNr ? 'Mostrar' : 'Contraer'} el panel">${svg(P.mzNr ? 'left' : 'right', 20)}</button></header>${dayHtml()}
+      <div class="bx-s bx-nx"><small style="font-weight:700">Próximas tarjetas</small>${boxOrd() === 'mix' ? '<p class="hint">En orden aleatorio, la siguiente es sorpresa.</p>' : L.slice(0, 8).map(c => `<div><img alt="" data-th="${c.id}">${seal(rOf(c.deck))}<span>${esc(c.name)}</span></div>`).join('') || '<p class="hint">Aquí verás las que siguen.</p>'}</div></section></div>`;
 }
+const ringSvg = (p, attr = '') => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" pathLength="100"/><circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 * (1 - clamp(p, 0, 1))}" ${attr} ${p > .002 ? '' : 'style="opacity:0"'}/></svg>`;
+function dayHtml(){
+  const t = today(), g = goal(), k = streak();
+  return `<div class="bx-m"><button type="button" class="gl" data-a="goal" aria-label="Meta de hoy: ${t.n} de ${g}. Cambiar meta"><span class="ring" style="width:54px;height:54px">${ringSvg(t.n / g)}</span><span><small>Meta de hoy</small><b>${t.n}/${g}</b></span></button><small>${k ? `Racha: ${plural(k, 'día', 'días')}` : 'Tu racha empieza con la primera tarjeta'}</small></div>
+    <div class="bx-m"><div class="pm"><small data-tph>${PH[T.ph]}</small><span class="clock" data-clock>${mmss(tLeft())}</span></div><div class="tb" data-tb="s">${tBtns(true)}</div><button type="button" class="bx-t" style="padding:0" data-a="timer">Cambiar tiempos</button></div>`;
+}
+function timerHtml(){
+  const t = today();
+  return `<div class="tm"><section class="face"><strong data-tph>${PH[T.ph]}</strong><div class="ring">${ringSvg(1 - tLeft() / tFull(), 'data-cring')}<div><div class="clock" data-clock>${mmss(tLeft())}</div><div class="dots" data-dots aria-hidden="true">${dots()}</div></div></div><div class="tb" data-tb="b">${tBtns()}</div><small style="color:var(--muted);font-weight:600">Hoy: ${plural(t.pom, 'sesión completa', 'sesiones completas')} · ${t.min} min</small></section>
+    <section id="mzCfg"><h3>Tus tiempos</h3>${num('w', 'Estudio', T.cfg.w, 'min')}${num('b', 'Descanso', T.cfg.b, 'min')}${num('l', 'Descanso largo', T.cfg.l, 'min')}${num('every', 'Descanso largo cada', T.cfg.every, 'sesiones')}<p class="hint">Escribe el número que quieras o usa − y +. Si el reloj ya está corriendo, el cambio vale desde el siguiente tiempo.</p>
+      <div class="row"><div class="lab">Seguir solo al terminar cada tiempo</div><input type="checkbox" class="switch" data-tsw="auto" ${T.cfg.auto ? 'checked' : ''} aria-label="Seguir solo al terminar cada tiempo"></div>
+      <div class="row"><div class="lab">Preguntarme antes de cada repaso</div><input type="checkbox" class="switch" data-tsw="ask" ${P.mzAsk !== false ? 'checked' : ''} aria-label="Preguntarme antes de cada repaso si uso el tiempo"></div></section></div>`;
+}
+numbers(root, setCfg);
+root.addEventListener('change', e => { const k = e.target.dataset.tsw; if (k === 'auto') setCfg('auto', e.target.checked); else if (k === 'ask'){ P.mzAsk = e.target.checked; A.savePrefs(); } });
+const tally = L => ({ all:L.length, dom:L.filter(isDom).length, due:L.filter(isDue).length, err:L.filter(isErr).length });
+const barRow = (name, x, c, attr, lead = '') => `<${attr ? 'button type="button" ' + attr : 'div'} class="br"><strong>${lead}<span>${name}</span></strong><span class="tr"><i style="width:${x.all ? x.dom / x.all * 100 : 0}%;${c ? '--c:' + c : ''}"></i></span><small>${x.dom} de ${x.all} dominadas${x.due || x.err ? `<br>${[x.due ? x.due + ' para hoy' : '', x.err ? plural(x.err, 'error o duda', 'errores o dudas') : ''].filter(Boolean).join(' · ')}` : ''}</small></${attr ? 'button' : 'div'}>`;
+const dayName = d => new Date(d + 'T12:00').toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' });
+function statsHtml(){
+  const all = allCards(), t = today(), g = goal(), L = lastDays(14), S0 = L.map(daySum), top = Math.max(g, ...S0.map(x => x.n)) * 1.08, wk = lastDays(7).map(daySum), sum = k => wk.reduce((n, x) => n + x[k], 0), k = streak(), pend = !!P.mzPend;
+  const info = (d, x) => `${dayName(d)}: ${plural(x.n, 'tarjeta', 'tarjetas')}${x.n ? ` · ${x.ok} la sé, ${x.du} con duda, ${x.no} no la sé` : ''}`;
+  let specs = kids(null).flatMap(d => [[d, 0]].concat(kids(d.id).map(x => [x, 1]))).map(([d, l]) => [d, l, tally(cardsUnder(tree(d.id)))]).filter(x => x[2].all && (!pend || x[2].due || x[2].err));
+  return `<div class="st"><div class="kp"><div><small>Racha</small><b>${plural(k, 'día', 'días')}</b><em>seguidos repasando</em></div><button type="button" data-a="goal"><small>Meta de hoy</small><b>${t.n}/${g}</b><em>${t.n >= g ? '¡Cumplida!' : 'Toca para cambiarla'}</em></button><div><small>Dominadas</small><b>${all.filter(isDom).length}</b><em>de ${plural(all.length, 'tarjeta', 'tarjetas')}</em></div><div><small>Pomodoro, 7 días</small><b>${sum('min')} min</b><em>${plural(sum('pom'), 'sesión', 'sesiones')}</em></div></div>
+    <p class="hint">Dominada: ya vuelve cada 15 días o más. El repaso libre no suma a la meta.</p>
+    <h3>Tarjetas por día</h3><div class="dc" role="group" aria-label="Tarjetas repasadas en los últimos 14 días"><div class="gline" style="bottom:${g / top * 100}%"><span>Meta ${g}</span></div>${S0.map((x, i) => `<button type="button" data-tip="${esc(info(L[i], x))}" aria-label="${esc(info(L[i], x))}"><i style="height:${x.n / top * 100}%"></i></button>`).join('')}</div><div class="dx" aria-hidden="true">${L.map(d => `<span>${+d.slice(8)}</span>`).join('')}</div><div class="dtip" aria-live="polite">${info(L[13], S0[13])}</div>
+    <h3>Por rentabilidad</h3>${[1, 2, 3, 0].map(r => [r, tally(all.filter(c => rOf(c.deck) === r))]).filter(([r, x]) => r || x.all).map(([r, x]) => barRow(['Sin asignar', 'Alta', 'Media', 'Baja'][r], x, RC[r], '', seal(r))).join('')}
+    <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">Por especialidad y tema</span><button type="button" class="cb" data-pend aria-pressed="${pend}">Solo pendientes o falladas</button></h3>${specs.map(([d, l, x]) => barRow(esc(d.name), x, '', `data-deck="${d.id}" style="${l ? 'padding-left:22px' : ''}"`, seal(rOf(d.id)))).join('') || `<p class="hint">${all.length ? 'No tienes tarjetas pendientes ni falladas.' : 'Cuando crees tarjetas verás aquí tu avance.'}</p>`}</div>`;
+}
+const tipOn = e => { const b = e.target.closest && e.target.closest('[data-tip]'); if (b) root.querySelector('.dtip').textContent = b.dataset.tip; };
+root.addEventListener('pointerover', tipOn); root.addEventListener('focusin', tipOn); root.addEventListener('click', tipOn);
 function boxClick(b){
   const D = b.dataset;
   if (D.br !== undefined) P.mzR = +D.br;
@@ -508,6 +639,9 @@ function paintSheet(){
       <div class="group"><div class="lab">Caras</div>${chips('faces', s.faces, [[2, 'Anverso y reverso'], [1, 'Una sola cara']])}</div>
       <div class="group"><div class="lab">Fondo</div>${chips('tpl', s.tpl, [['', 'Liso'], ['lines', 'Rayado'], ['grid', 'Cuadriculado'], ['dots', 'Punteado']])}<p class="hint">Así nacen las tarjetas nuevas de este mazo. Puedes cambiar cada una después.</p></div>` + foot(s.id ? 'Guardar' : 'Crear');
   } else if (s.k === 'name') h = head('Nombre y pista') + `<div class="group"><div class="fields" style="margin-top:0;flex-direction:column"><label class="field">Nombre<input type="text" id="mzName" maxlength="80" value="${esc(s.name)}"></label><label class="field">Pista o perla (opcional)<textarea data-f="h" rows="3" maxlength="400" placeholder="Ej.: una nemotecnia">${esc(s.h)}</textarea></label></div></div>` + foot('Guardar');
+  else if (s.k === 'goal') h = head('Meta diaria') + `<div class="group">${num('goal', 'Tarjetas al día', s.goal, '')}</div>` + foot('Guardar');
+  else if (s.k === 'time') h = head('¿Estudiar con tiempo?') + `<div class="group">${num('w', 'Estudio', s.w, 'min')}${num('b', 'Descanso', s.b, 'min')}<p class="hint">Verás el reloj arriba mientras repasas. Puedes pausarlo cuando quieras.</p></div><div class="dlg-foot"><button type="button" class="btn" data-s="notime">Sin tiempo</button><button type="button" class="btn primary" data-s="withtime">Con tiempo</button></div>`;
+  else if (s.k === 'io') h = head('Importar / exportar') + `<div class="group"><div class="lab">Exportar</div><p class="hint">Descarga un archivo con todos tus mazos, tarjetas, imágenes y fechas de repaso.</p><button type="button" class="btn" data-s="export">Descargar copia</button></div><div class="group"><div class="lab">Importar</div><p class="hint">Abre una copia de DrawSky o una lista de tarjetas en JSON. Solo agrega: nunca cambia ni borra lo que ya tienes.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-s="import">Elegir archivo</button><button type="button" class="btn" data-s="fmt">Copiar formato de lista</button></div></div>`;
   else if (s.k === 'quick') h = head('Tarjeta rápida') + `<div class="group"><p class="hint" style="margin-top:0">En ${esc(pathTxt(s.deck))}${s.n ? ' · ' + plural(s.n, 'guardada', 'guardadas') : ''}</p><div class="fields" style="flex-direction:column"><label class="field">Pregunta<textarea data-f="q" rows="2" maxlength="600">${esc(s.q)}</textarea></label><label class="field">Respuesta<textarea data-f="a" rows="4" maxlength="1500">${esc(s.a)}</textarea></label><label class="field">Pista o perla (opcional)<textarea data-f="h" rows="2" maxlength="400">${esc(s.h)}</textarea></label></div></div><div class="dlg-foot"><button type="button" class="btn" data-s="ok">Guardar y salir</button><button type="button" class="btn primary" data-s="more">Guardar y crear otra</button></div>`;
   else if (s.k === 'move'){
     const ban = s.deck ? new Set(tree(s.id)) : new Set(), room = s.deck ? MAX_LEVEL - height(s.id) : MAX_LEVEL;
@@ -516,6 +650,7 @@ function paintSheet(){
   const y = sheet.scrollTop, ty = sheet.querySelector('.mz-tree') && sheet.querySelector('.mz-tree').scrollTop;
   sheet.innerHTML = h; sheet.scrollTop = y; if (ty) sheet.querySelector('.mz-tree').scrollTop = ty;
 }
+numbers(sheet, (k, v) => { if (S) S[k] = v; });
 sheet.addEventListener('input', e => { if (e.target.dataset.f) S[e.target.dataset.f] = e.target.value; if (e.target.id === 'mzName') S.name = e.target.value; });
 sheet.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mzName'){ e.preventDefault(); sheetOk(); } });
 wrap.addEventListener('click', e => {
@@ -525,6 +660,67 @@ wrap.addEventListener('click', e => {
   const a = b.dataset.s;
   if (a === 'close') closeSheet(); else if (a === 'ok') sheetOk();
   else if (a === 'more') quickSave(true);
+  else if (a === 'notime' || a === 'withtime'){ const s = S; closeSheet(); if (a === 'withtime'){ T.cfg.w = s.w; T.cfg.b = s.b; T.ph = 'w'; T.run = false; T.left = s.w * 6e4; tGo(); } startReview(s.L, s.mode); }
+  else if (a === 'export') exportAll(); else if (a === 'import') jsonIn.click();
+  else if (a === 'fmt'){ navigator.clipboard.writeText(FORMAT).then(() => toast('Formato copiado. Pégalo donde vayas a preparar tus tarjetas.'), () => toast('No pude copiarlo.')); }
+});
+/* ---------- a copy in a file: export everything; importing only adds ---------- */
+const jsonIn = document.createElement('input'); jsonIn.type = 'file'; jsonIn.accept = '.json,application/json,text/plain'; jsonIn.hidden = true; document.body.appendChild(jsonIn);
+const FORMAT = JSON.stringify([{ especialidad:'Cirugía general', tema:'Apendicitis', rentabilidad:'R1', pregunta:'¿Qué evalúa la escala de Alvarado?', respuesta:'La probabilidad de apendicitis aguda.', pista:'MANTRELS' }], null, 2);
+async function exportAll(){
+  toast('Preparando tu copia…');
+  const cs = allCards(), ds = [...decks.values()].filter(live), out = { app:'drawsky-mazos', v:1, date:new Date().toISOString(), decks:ds, cards:cs.map(clean), prog:cs.map(c => prog.get(c.id)).filter(Boolean), bodies:{}, imgs:{} }; let miss = 0;
+  for (const c of cs){ const b = await getBody(c.id).catch(() => null); if (!b){ miss++; continue; } out.bodies[c.id] = b.pages; for (const k of usedImgs(b)){ await A.stkLoad(k); const u = A.stkData.get(k); if (u) out.imgs[k] = u; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type:'application/json' })); a.download = `drawsky-mazos-${dayStr(Date.now())}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast(miss ? `Copia descargada, pero faltan ${plural(miss, 'tarjeta', 'tarjetas')} que están solo en Drive. Conéctate y repite.` : `Copia descargada: ${plural(cs.length, 'tarjeta', 'tarjetas')}`);
+}
+/* files come from outside: keep only values with the expected shape */
+const okId = x => typeof x === 'string' && /^[\w-]{1,40}$/.test(x), cut = (x, n) => String(x == null ? '' : x).slice(0, n);
+function safePage(p){
+  if (!p || !(p.w > 50 && p.w < 5000) || !(p.h > 50 && p.h < 5000) || !Array.isArray(p.strokes)) return null;
+  const nums = q => Array.isArray(q) && q.length >= 2 && q.every(v => typeof v === 'number' && isFinite(v)), word = /^[\w#:.,()% -]{0,60}$/;
+  const S1 = p.strokes.filter(s => s && ['pen', 'hl', 'text', 'table', 'stk', 'tape'].includes(s.t) && Array.isArray(s.pts) && s.pts.length && s.pts.every(nums) && Object.keys(s).every(k => typeof s[k] !== 'string' || k === 'text' || word.test(s[k])) && (s.t !== 'table' || (Array.isArray(s.cells) && s.cells.every(Array.isArray))) && (s.t !== 'stk' || typeof s.k === 'string') && (s.t !== 'tape' || s.pts.length === 2));
+  return { src:{ kind:'blank' }, w:p.w, h:p.h, tpl:p.tpl && word.test(p.tpl.type) ? { type:p.tpl.type, mm:+p.tpl.mm || 7 } : null, strokes:S1 };
+}
+const rNum = r => { const n = +String(r == null ? '' : r).replace(/\D/g, ''); return n >= 1 && n <= 3 ? n : 0; };
+function importFull(x){
+  const ids = new Map(); let n = 0, skip = 0;
+  const L = (x.decks || []).filter(d => d && okId(d.id) && d.name), by = new Map(L.map(d => [d.id, d]));
+  const add = (d, deep) => { if (ids.has(d.id)) return ids.get(d.id); if (live(decks.get(d.id))){ ids.set(d.id, d.id); return d.id; }
+    let par = by.has(d.parent) && deep < 6 ? add(by.get(d.parent), deep + 1) : live(decks.get(d.parent)) ? d.parent : null; if (par && level(par) >= MAX_LEVEL) par = null;
+    const id = decks.has(d.id) ? newId() : d.id; ids.set(d.id, id);
+    putDeck({ id, parent:par, name:cut(d.name, 80), r:rNum(d.r), color:'#f2dcbe', shape:SHAPES[d.shape] ? d.shape : 'h', faces:d.faces === 1 ? 1 : 2, tpl:['lines', 'grid', 'dots'].includes(d.tpl) ? d.tpl : '', fav:!!d.fav, ord:+d.ord || 0, made:Date.now() }); return id; };
+  L.forEach(d => add(d, 0));
+  const imgs = {}; for (const k in x.imgs || {}) if (/^u:[\w-]{1,40}$/.test(k) && /^data:image\/(png|jpeg|webp|gif);base64,[\w+/=]+$/.test(x.imgs[k])) imgs[k] = x.imgs[k]; A.stkAdopt(imgs);
+  const pr = new Map((x.prog || []).filter(p => p && p.id).map(p => [p.id, p]));
+  for (const c of x.cards || []){
+    if (!c || !okId(c.id) || !ids.has(c.deck)) continue; if (live(cards.get(c.id))){ skip++; continue; }
+    const pages = ((x.bodies || {})[c.id] || []).map(safePage).filter(Boolean); if (!pages.length) continue;
+    const id = cards.has(c.id) ? newId() : c.id, m = { id, deck:ids.get(c.deck), name:cut(c.name, 80) || 'Tarjeta', faces:c.faces === 2 && pages.length > 1 ? 2 : 1, shape:SHAPES[c.shape] ? c.shape : 'h', ord:+c.ord || 0, made:Date.now(), fav:!!c.fav }; if (c.hint) m.hint = cut(c.hint, 400);
+    writeBody(m, { pages, own:[] }); n++;
+    const p = pr.get(c.id); if (p && p.due > 0 && p.last > 0 && !p.void){ const q = { id, st:clamp(Math.round(+p.st), -1, 3) || 0, g:[1, 2, 3].includes(p.g) ? p.g : 3, iv:clamp(+p.iv || 1, 1, 3650), s:1, d:5, last:+p.last, due:+p.due, reps:+p.reps || 1, lapses:+p.lapses || 0 }; if (p.st == null) delete q.st; prog.set(id, q); put('prog', q); }
+  }
+  return [n, skip];
+}
+function importList(L){
+  let n = 0, skip = 0;
+  const find = (name, parent, r) => { const k = name.toLowerCase(); let d = kids(parent).find(x => x.name.toLowerCase() === k); if (!d){ d = { id:newId(), parent:parent || null, name, r, color:'#f2dcbe', shape:'h', faces:2, tpl:'grid', made:Date.now() }; putDeck(d); } return d.id; };
+  for (const x of L){
+    if (!x || typeof x !== 'object') continue; const q = cut(x.pregunta, 600).trim(), a = cut(x.respuesta, 1500).trim(); if (!q || !a){ skip++; continue; }
+    const r = rNum(x.rentabilidad), sp = cut(x.especialidad, 80).trim() || 'Importadas', te = cut(x.tema, 80).trim(); let dk = find(sp, null, te ? 0 : r); if (te) dk = find(te, dk, r);
+    if (cardsIn(dk).some(c => c.name === q.replace(/\s+/g, ' ').slice(0, 60))){ skip++; continue; }
+    typedCard(dk, q, a, cut(x.pista || x.perla, 400).trim()); n++;
+  }
+  return [n, skip];
+}
+jsonIn.addEventListener('change', async () => {
+  const f = jsonIn.files && jsonIn.files[0]; jsonIn.value = ''; if (!f) return;
+  try {
+    const x = JSON.parse((await f.text()).replace(/^\uFEFF/, '')), L = Array.isArray(x) ? x : x && Array.isArray(x.tarjetas) ? x.tarjetas : null;
+    if (!L && !(x && x.app === 'drawsky-mazos')){ toast('Ese archivo no tiene tarjetas de DrawSky. Usa «Copiar formato de lista» para ver cómo debe ser.'); return; }
+    const [n, skip] = L ? importList(L) : importFull(x); closeSheet(); view = 'decks'; cur = null; render();
+    toast(`${plural(n, 'tarjeta agregada', 'tarjetas agregadas')}${skip ? ` · ${skip} ya estaban o venían incompletas` : ''}`);
+  } catch(e){ console.warn(e); toast('No pude leer ese archivo: no es un JSON válido.'); }
 });
 function quickSave(more){
   const s = S, q = s.q.trim(), a = s.a.trim();
@@ -535,7 +731,7 @@ function quickSave(more){
   openSheet({ k:'quick', deck:s.deck, q:'', a:'', h:'', n:s.n + 1 }); sheet.scrollTop = 0; sheet.querySelector('[data-f="q"]').focus(); render();
 }
 function sheetOk(){
-  const s = S;
+  const s = S; if (s.k === 'goal'){ setGoal(s.goal); closeSheet(); render(); return; }
   if (s.k === 'deck'){
     const name = s.name.trim(); if (!name){ toast('Escribe un nombre'); sheet.querySelector('#mzName').focus(); return; }
     const d = s.id ? decks.get(s.id) : { id:newId(), parent:s.parent || null, made:Date.now() };
@@ -589,18 +785,20 @@ root.addEventListener('click', e => {
   if ((b = q('[data-cmenu]'))){ openMenu(b, [['favc', 'star', cards.get(b.dataset.cmenu).fav ? 'Quitar de favoritos' : 'Agregar a favoritos'], ['ren', 'edit', 'Nombre y pista'], ['dup', 'dup', 'Duplicar'], ['mvc', 'folder', 'Mover'], ['del', 'trash', 'Eliminar']], b.dataset.cmenu); return; }
   if ((b = q('[data-restore]'))){ restore(b.dataset.restore); return; }
   if (q('.mz-sync')){ syncTap(); return; }
+  if (q('[data-pend]')){ P.mzPend = !P.mzPend; A.savePrefs(); render(); return; }
   if ((b = q('[data-v]'))){ view = b.dataset.v; cur = null; render(); return; }
   if ((b = q('[data-go]'))){ cur = b.dataset.go || null; render(); return; }
   if ((b = q('[data-a]'))){
     const a = b.dataset.a;
     if (a === 'newdeck') deckSheet(null, cur); else if (a === 'newcard') openCard(newCard(cur).id, true); else if (a === 'typed') openSheet({ k:'quick', deck:cur, q:'', a:'', h:'', n:0 });
-    else if (a === 'go'){ const L = boxList(); if (L.length) startReview(order(L, boxOrd()), boxMode()); }
+    else if (a === 'go'){ const L = boxList(); if (L.length) launch(order(L, boxOrd()), boxMode()); }
+    else if (a === 'goal') openSheet({ k:'goal', goal:goal() }); else if (a === 'io') openSheet({ k:'io' }); else if (a === 'timer'){ view = 'timer'; render(); }
     else if (a === 'up'){ const p = decks.get(cur).parent; cur = view === 'fav' && decks.get(cur).fav ? null : p || null; render(); }
     else if (a === 'retry') show(); else if (a === 'review') askReview();
     return;
   }
   if ((b = q('[data-card]'))){ openCard(b.dataset.card); return; }
-  if ((b = q('[data-deck]'))){ cur = b.dataset.deck; render(); }
+  if ((b = q('[data-deck]'))){ cur = b.dataset.deck; if (view === 'stats') view = 'decks'; render(); }
 });
 root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[role="button"]')) e.target.click(); });
 
@@ -673,13 +871,22 @@ function askReview(){
   const L = cur ? cardsUnder(tree(cur)) : [...new Map([...decks.values()].filter(d => live(d) && d.fav).flatMap(d => cardsUnder(tree(d.id))).concat(allCards().filter(c => c.fav)).map(c => [c.id, c])).values()];
   const due = L.filter(isDue); if (!L.length) return;
   if (!due.length) toast('Nada pendiente para hoy. Esto es repaso libre: no cambia las fechas.');
-  startReview(order(due.length ? due : L, boxOrd()), due.length ? 'due' : 'free');
+  launch(order(due.length ? due : L, boxOrd()), due.length ? 'due' : 'free');
 }
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/* before studying: with or without the clock */
+function launch(L, mode){ if (A.prefs.mzAsk === false || T.run) startReview(L, mode); else openSheet({ k:'time', L, mode, w:T.cfg.w, b:T.cfg.b }); }
 function startReview(L, mode){ /* L: cards already in order */
   R = { mode, all:L.map(c => c.id), q:L.map(c => c.id), past:[], filter:null, els:new Map(), seen:false, total:L.length, again:0, twice:new Set(), mesa:false };
-  rev.hidden = false; rev.innerHTML = `<div class="mzr-top"><button type="button" class="icon-btn" data-r="close" aria-label="Terminar repaso">${svg('close')}</button><button type="button" class="btn" data-r="undo">${svg('undo', 18)}<span>Volver</span></button><div class="t"><strong></strong><small></small></div><button type="button" class="btn" data-r="hint">Pista</button><button type="button" class="icon-btn" data-r="fav">${svg('star')}</button><button type="button" class="btn" data-r="mesa">${svg('pages', 18)}<span>Ver la mesa</span></button></div><div class="mzr-stage"></div><div class="mzr-foot"></div>`;
-  deal();
+  rev.hidden = false; rev.innerHTML = `<div class="mzr-top"><button type="button" class="icon-btn" data-r="close" aria-label="Terminar repaso">${svg('close')}</button><button type="button" class="btn" data-r="undo">${svg('undo', 18)}<span>Volver</span></button><div class="t"><strong></strong><small></small></div><button type="button" class="btn pmx" data-r="pomo" aria-label="Pausar o seguir el tiempo"></button><button type="button" class="btn" data-r="hint">Pista</button><button type="button" class="icon-btn" data-r="fav">${svg('star')}</button><button type="button" class="btn" data-r="mesa">${svg('pages', 18)}<span>Ver la mesa</span></button></div><div class="mzr-stage"></div><div class="mzr-foot"></div>`;
+  deal(); paintT();
+}
+/* the clock inside the review; during a break the cards wait */
+function paintRest(){
+  if (!R) return; const b = rev.querySelector('[data-r="pomo"]'), show = T.run || !tFresh();
+  if (b){ b.hidden = !show; if (!b.querySelector('[data-clock]') || b.dataset.on !== String(T.run)){ b.dataset.on = T.run; b.innerHTML = `<b data-clock>${mmss(tLeft())}</b>${T.run ? '' : ' · en pausa'}`; } }
+  let r = rev.querySelector('.mzr-rest'); if (T.ph === 'w' || !(T.run || R.rest)){ R.rest = false; if (r) r.remove(); return; }
+  if (!r){ r = document.createElement('div'); r.className = 'mzr-rest'; r.innerHTML = '<strong data-tph></strong><div class="clock" data-clock></div><div class="tb" data-tb="b"></div>'; stage().after(r); r.style.top = stage().offsetTop + 'px'; paintT(); }
 }
 const stage = () => rev.querySelector('.mzr-stage'), footEl = () => rev.querySelector('.mzr-foot');
 const queue = () => R.filter ? R.q.filter(id => cards.get(id).deck === R.filter) : R.q;
@@ -772,17 +979,20 @@ function pass(g){
   R.els.delete(id); o.el.classList.remove('drag'); o.el.style.zIndex = 20; o.el.style.transition = 'transform .38s cubic-bezier(.4,.1,.7,.6)'; o.el.style.transform = OUT[g];
   setTimeout(() => drop(o), 400);
   R.q.splice(i, 1); let re = false;
+  let day = null;
   if (g){
+    const was = today().n; day = { n:!old || dayOf(old.last) < dayOf(Date.now()) ? 1 : 0, [{ 1:'no', 2:'du', 3:'ok' }[g]]:1 }; addDay(day); if (was < goal() && was + day.n >= goal()) toast('¡Cumpliste tu meta de hoy!');
     const p = options(old)[g]; p.id = id; prog.set(id, p); put('prog', p); markSync(20000);
     if (g === 1) R.again++;
     /* missed: again after 3 cards, as many times as needed; in doubt: once more, after 7 */
     if (g === 1 || (g === 2 && !R.twice.has(id))){ re = true; if (g === 2) R.twice.add(id); const q = queue(), at = q[g === 1 ? 3 : 7]; R.q.splice(at ? R.q.indexOf(at) : R.q.length, 0, id); }
   }
-  R.past.push({ id, g, old, i, re }); deal();
+  R.past.push({ id, g, old, i, re, day }); deal();
 }
 function goBack(){
   const h = R.past.pop(); if (!h) return;
   if (h.re){ R.q.splice(R.q.indexOf(h.id), 1); if (h.g === 2) R.twice.delete(h.id); }
+  if (h.day) addDay(h.day, -1);
   if (h.g){ if (h.g === 1) R.again--; const p = h.old ? Object.assign({}, h.old, { back:Date.now() }) : { id:h.id, void:1, last:0, due:0, s:1, d:5, reps:0, lapses:0, back:Date.now() }; if (h.old) prog.set(h.id, p); else prog.delete(h.id); put('prog', p); markSync(20000); }
   R.q.splice(h.i, 0, h.id);
   if (R.filter && cards.get(h.id).deck !== R.filter) R.filter = null;
@@ -821,6 +1031,7 @@ rev.addEventListener('click', e => {
   const a = b.dataset.r;
   if (a === 'close') closeReview(); else if (a === 'undo') goBack(); else if (a === 'mesa') openMesa(); else if (a === 'turn') turn(); else if (a === 'next') pass(0);
   else if (a === 'go') leaveMesa(); else if (a === 'again') startReview(R.all.map(i => cards.get(i)).filter(live), 'free');
+  else if (a === 'pomo'){ if (T.run) tPause(); else tGo(); }
   else if (a === 'fav') favCard(queue()[0]); else if (a === 'hint') toggleHint();
   else if (a === 'todo'){ if (R.mesa && R.filter){ R.filter = null; openMesa(); } else leaveMesa(null); }
 });
@@ -885,7 +1096,7 @@ function tap(o, x, y){
   if (o.two) turn();
 }
 document.addEventListener('keydown', e => {
-  if (!R || rev.hidden) return; const k = e.key; e.stopPropagation();
+  if (!R || rev.hidden || rev.querySelector('.mzr-rest')) return; const k = e.key; e.stopPropagation();
   if (k === 'Escape') closeReview(); else if (R.mesa) return;
   else if (k === ' ' || k === 'Enter'){ if (e.target.closest && e.target.closest('button')) return; e.preventDefault(); turn(); }
   else if (R.mode === 'free'){ if (k === 'ArrowRight') pass(0); if (k === 'ArrowLeft') goBack(); }
@@ -903,7 +1114,7 @@ function setDrive(s){ driveSt = s; paintSync(); }
 const dirty = () => !!kv.dirty;
 async function settled(){ while (pumping || pend.size){ if (saveSt === 'error') throw new Error('sin guardar en la tableta'); await new Promise(r => setTimeout(r, 40)); } }
 const canon = L => L.slice().sort((a, b) => a.id < b.id ? -1 : 1).map(o => JSON.stringify(o, Object.keys(o).sort()));
-const pack = x => `{"v":1,"decks":[${canon(x.decks || [])}],"cards":[${canon(x.cards || [])}],"prog":[${canon(x.prog || [])}]}`;
+const pack = x => `{"v":1,"decks":[${canon(x.decks || [])}],"cards":[${canon(x.cards || [])}],"prog":[${canon(x.prog || [])}],"days":[${canon(x.days || [])}]}`;
 function markSync(ms, look){ /* look: only check, nothing changed here */
   if (!loaded) return;
   if (!look && !kv.dirty){ kv.dirty = 1; put('kv', kv); }
@@ -939,6 +1150,7 @@ async function mergeCard(r){
 }
 const stamp = p => Math.max(p.last || 0, p.back || 0);
 async function mergeIndex(x){
+  for (const d of x.days || []){ const l = days.get(d.id); if (/^(day|set):/.test(d.id) && (!l || (d.t || 0) > (l.t || 0))){ days.set(d.id, d); put('kv', d); } }
   for (const d of x.decks || []){ const l = decks.get(d.id); if (!l || (d.t || 0) > (l.t || 0)){ decks.set(d.id, d); put('decks', d); } }
   for (const c of x.cards || []){ const l = cards.get(c.id); if (!l || (c.t || 0) > (l.t || 0) || (c.ct || 0) > (l.ct || 0) || (c.fid && !l.fid)) await mergeCard(c); }
   for (const p of x.prog || []){ const l = await getOne('prog', p.id); if (!l || stamp(p) > stamp(l)){ if (p.void) prog.delete(p.id); else prog.set(p.id, p); put('prog', p); } }
@@ -964,7 +1176,7 @@ async function sync(){
           await upCard(e, c.id, dir);
         }
         await settled();
-        const str = pack({ decks:[...decks.values()], cards:[...cards.values()].map(clean), prog:await getAll('prog') });
+        const str = pack({ decks:[...decks.values()], cards:[...cards.values()].map(clean), prog:await getAll('prog'), days:[...days.values()] });
         if (main && str === far){ kv.fileId = main.id; kv.rev = main.headRevisionId; kv.str = str; done = true; break; }
         if (main && !same){ /* someone else could have written meanwhile */ const m = await jf(e, `${A.DRIVE}/files/${main.id}?fields=headRevisionId`); if (m.headRevisionId !== main.headRevisionId) continue; }
         const res = await A.driveUpload(e, main ? main.id : null, new TextEncoder().encode(str), main ? {} : { name:'mazos-indice.json', parents:[dir], mimeType:'application/json', appProperties:{ dsmz:'index' }, description:'DrawSky usa este archivo para tus mazos. No lo borres.' }, 'application/json');
@@ -977,7 +1189,7 @@ async function sync(){
       setDrive(x && x.auth ? 'auth' : navigator.onLine ? 'error' : 'offline'); if (!(x && x.auth) && navigator.onLine) setTimeout(() => markSync(60000), 0);
     }
   })();
-  await syncing; syncing = null; if (on && !menuOpen()) render();
+  await syncing; syncing = null; if (on && !menuOpen() && !(document.activeElement && document.activeElement.dataset.num)) render();
   if (again){ again = false; markSync(15000); }
 }
 const menuOpen = () => !menu.hidden || !wrap.hidden || !!R;
@@ -1015,8 +1227,9 @@ window.addEventListener('online', () => markSync(1500, true)); window.addEventLi
 document.addEventListener('visibilitychange', () => { if (!loaded) return; if (document.visibilityState === 'hidden'){ if (dirty()) sync(); } else markSync(1500, true); });
 setTimeout(() => load().then(() => markSync(1500, true)).catch(e => console.warn(e)), 3500);
 
+tTick();
 return { show, hide, onDoc, saveDoc, isOn:() => on, openCard, rename:renameCard,
   deckPath:d => { const c = cards.get(d.cardId); return c ? pathTxt(c.deck) : ''; },
   needsToken:() => loaded && dirty() ? acct() : null, sync:() => markSync(300), free:() => load().then(() => prune(0)),
-  _t:{ nextProg, options, decks, cards, prog, pend, sync, getBody, prune, kv:() => kv, R:() => R } };
+  _t:{ nextProg, options, decks, cards, prog, pend, sync, getBody, prune, kv:() => kv, R:() => R, days, T, streak } };
 };
