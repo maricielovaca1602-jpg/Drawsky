@@ -1,0 +1,898 @@
+/* DrawSky · Mazos: decks of handwritten study cards.
+   - decks nest up to 4 levels; a card is one or two small pages edited with the normal DrawSky tools
+   - everything is saved in its own database ("drawsky-mazos") the moment it changes, then copied to Drive (folder DrawSky/Mazos)
+   - the review uses the FSRS-4.5 schedule with three buttons */
+window.DSMazos = function (A) {
+'use strict';
+const { $, esc, svg, toast, clamp, newId } = A;
+const MAX_LEVEL = 4, DAY = 864e5, KEEP_TRASH = 30 * DAY, LOCAL_MAX = 60e6;
+const SHAPES = { h:{ name:'Horizontal', w:595, h:421 }, s:{ name:'Cuadrada', w:480, h:480 } };
+const COLORS = ['#f59cb2', '#d5708b', '#e49e91', '#eeceb6', '#f2dcbe', '#b48d71', '#a9c1f5', '#a8dcef', '#bfe6c0', '#c9b8f2'];
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+/* ---------- database ---------- */
+let dbp = null;
+const STORES = ['decks', 'cards', 'prog', 'body', 'thumbs', 'kv'];
+function openDb(){
+  return dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('drawsky-mazos', 1);
+    r.onupgradeneeded = () => STORES.forEach(s => r.result.createObjectStore(s, { keyPath:'id' }));
+    r.onsuccess = () => { const db = r.result; db.onclose = () => { dbp = null; }; db.onversionchange = () => { db.close(); dbp = null; }; res(db); };
+    r.onerror = () => { dbp = null; rej(r.error); };
+    r.onblocked = () => { dbp = null; rej(new Error('blocked')); };
+  }));
+}
+async function tx(stores, mode, fn){
+  const go = async () => {
+    const db = await openDb();
+    return new Promise((res, rej) => {
+      let t; try { t = db.transaction(stores, mode, mode === 'readwrite' ? { durability:'strict' } : undefined); } catch(e){ dbp = null; rej(e); return; }
+      let q; try { q = fn(t); } catch(e){ rej(e); return; }
+      t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error || new Error('abort'));
+    });
+  };
+  try { return await go(); } catch(e){ if (e && e.name === 'InvalidStateError') return go(); throw e; }
+}
+const getAll = s => tx([s], 'readonly', t => t.objectStore(s).getAll());
+const getOne = (s, id) => tx([s], 'readonly', t => t.objectStore(s).get(id));
+
+/* ---------- state ---------- */
+const decks = new Map(), cards = new Map(), prog = new Map(), bodies = new Map(), thumbs = new Map();
+let ready = null, loaded = false, kv = { id:'sync' };
+let on = false, view = 'decks', cur = null, saveSt = 'ok', driveSt = '';
+function load(){
+  return ready || (ready = (async () => {
+    await replay();
+    const [d, c, p, k] = await Promise.all([getAll('decks'), getAll('cards'), getAll('prog'), getOne('kv', 'sync')]);
+    d.forEach(x => decks.set(x.id, x)); c.forEach(x => cards.set(x.id, x)); p.forEach(x => { if (!x.void) prog.set(x.id, x); });
+    if (k) kv = k;
+    loaded = true;
+  })().catch(e => { ready = null; throw e; }));
+}
+
+/* ---------- saving: every change goes to the database at once; a failed write stays in line and is tried again ---------- */
+const pend = new Map(); let pumping = false, retryT = 0, flying = [];
+function put(store, rec){ pend.set(store + '|' + rec.id, { store, rec }); pump(); }
+async function pump(){
+  if (pumping || !pend.size) return;
+  pumping = true; clearTimeout(retryT); setSave('busy');
+  try {
+    while (pend.size){
+      const batch = [...pend.entries()]; pend.clear(); flying = batch;
+      try { await tx([...new Set(batch.map(b => b[1].store))], 'readwrite', t => { batch.forEach(([, b]) => t.objectStore(b.store).put(b.rec)); }); }
+      catch(e){
+        console.warn('mazos: no se pudo guardar', e);
+        batch.forEach(([k, b]) => { if (!pend.has(k)) pend.set(k, b); });
+        setSave('error'); retryT = setTimeout(pump, 4000); return;
+      }
+    }
+    setSave('ok');
+  } finally { pumping = false; flying = []; }
+}
+/* the app is closing with something still on its way to the database: leave it written in the quick storage, which does not wait */
+const JKEY = 'drawsky:mz:journal';
+function journal(){
+  const L = flying.concat([...pend.entries()]).map(x => x[1]).filter(b => b.store !== 'kv'); if (!L.length) return;
+  try { localStorage.setItem(JKEY, JSON.stringify(L)); } catch(e){ console.warn(e); }
+}
+window.addEventListener('pagehide', () => { A.docs.forEach(d => { if (d.kind === 'card') A.flush(d); }); journal(); });
+async function replay(){
+  let L = null; try { L = JSON.parse(localStorage.getItem(JKEY)); } catch(e){} if (!Array.isArray(L)) return;
+  const age = r => r.ct || r.t || Math.max(r.last || 0, r.back || 0);
+  for (const { store, rec } of L){
+    const old = await getOne(store, rec.id); if (old && (store === 'cards' ? (old.ct || 0) >= (rec.ct || 0) && (old.t || 0) >= (rec.t || 0) : age(old) >= age(rec))) continue;
+    await tx([store], 'readwrite', t => t.objectStore(store).put(rec));
+  }
+  localStorage.removeItem(JKEY);
+}
+let warned = 0;
+function setSave(s){
+  saveSt = s; paintBarState(); paintSync();
+  if (s === 'error' && Date.now() - warned > 20000){ warned = Date.now(); toast('¡Ojo! La tableta no está pudiendo guardar. No cierres la app: libera espacio y sigo intentando.'); }
+}
+window.addEventListener('beforeunload', e => { if (pend.size || pumping){ e.preventDefault(); e.returnValue = ''; } });
+const putDeck = d => { d.t = Date.now(); decks.set(d.id, d); put('decks', d); markSync(8000); };
+const putCard = c => { c.t = Date.now(); cards.set(c.id, c); put('cards', c); markSync(8000); };
+function remember(id, b){ bodies.delete(id); bodies.set(id, b); while (bodies.size > 24) bodies.delete(bodies.keys().next().value); }
+
+/* ---------- tree ---------- */
+const byName = (a, b) => (a.ord || 0) - (b.ord || 0) || a.name.localeCompare(b.name, 'es', { numeric:true });
+const live = x => x && !x.del;
+const kids = id => [...decks.values()].filter(d => live(d) && (d.parent || null) === (id || null)).sort(byName);
+const level = id => { let n = 0; for (let d = decks.get(id); d; d = decks.get(d.parent)) n++; return n; };
+const height = id => 1 + Math.max(0, ...kids(id).map(k => height(k.id)));
+const tree = id => [id].concat(...kids(id).map(k => tree(k.id)));
+const cardsIn = id => [...cards.values()].filter(c => live(c) && c.deck === id).sort((a, b) => (a.ord || 0) - (b.ord || 0));
+const cardsUnder = ids => { const s = new Set(ids); return [...cards.values()].filter(c => live(c) && s.has(c.deck)); };
+const allCards = () => [...cards.values()].filter(c => live(c) && live(decks.get(c.deck)));
+const path = id => { const out = []; for (let d = decks.get(id); d; d = decks.get(d.parent)) out.unshift(d); return out; };
+const pathTxt = id => path(id).map(d => d.name).join(' › ');
+const isDue = c => { const p = prog.get(c.id); return !p || p.due <= Date.now(); };
+
+/* ---------- schedule (FSRS-4.5, 90% target) ---------- */
+const W = [0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474, 0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755];
+const dayOf = t => { const d = new Date(t - 4 * 36e5); d.setHours(4, 0, 0, 0); return d.getTime(); };
+function nextProg(p, g, now = Date.now()){ /* g: 1 otra vez · 3 bien · 4 fácil */
+  const D0 = x => clamp(W[4] - (x - 3) * W[5], 1, 10);
+  let s, d;
+  if (!p){ s = W[g - 1]; d = D0(g); }
+  else {
+    const t = Math.max(0, Math.round((dayOf(now) - dayOf(p.last)) / DAY)), R = Math.pow(1 + 19 / 81 * t / p.s, -0.5);
+    d = clamp(W[7] * D0(3) + (1 - W[7]) * (p.d - W[6] * (g - 3)), 1, 10);
+    if (g === 1) s = Math.min(p.s, W[11] * Math.pow(p.d, -W[12]) * (Math.pow(p.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - R)));
+    else s = p.s * (1 + Math.exp(W[8]) * (11 - p.d) * Math.pow(p.s, -W[9]) * (Math.exp(W[10] * (1 - R)) - 1) * (g === 4 ? W[16] : 1));
+  }
+  s = clamp(s, 0.1, 3650);
+  const iv = g === 1 ? 0 : clamp(Math.round(s), 1, 3650);
+  return { s:+s.toFixed(4), d:+d.toFixed(4), iv, last:now, due:g === 1 ? now : dayOf(now) + iv * DAY, reps:((p && p.reps) || 0) + 1, lapses:((p && p.lapses) || 0) + (p && g === 1 ? 1 : 0) };
+}
+function options(p){ const a = nextProg(p, 1), b = nextProg(p, 3), c = nextProg(p, 4); if (c.iv <= b.iv){ c.iv = b.iv + 1; c.due = b.due + DAY; } return { 1:a, 3:b, 4:c }; }
+const ivTxt = n => n < 1 ? 'en un ratito' : n === 1 ? 'mañana' : n < 45 ? `en ${n} días` : n < 365 ? `en ${Math.round(n / 30)} meses` : `en ${(n / 365).toFixed(1).replace('.0', '')} años`;
+const dueTxt = c => { const p = prog.get(c.id); if (!p) return 'Nueva'; return p.due <= Date.now() ? 'Toca hoy' : 'Vuelve ' + ivTxt(Math.max(1, Math.round((p.due - dayOf(Date.now())) / DAY))); };
+
+/* ---------- card contents ---------- */
+const blankPage = (shape, tpl) => ({ src:{ kind:'blank' }, w:SHAPES[shape].w, h:SHAPES[shape].h, tpl:tpl || null, strokes:[] });
+const specOf = p => ({ src:p.src, w:p.wPt, h:p.hPt, tpl:p.tpl || null, strokes:p.strokes.slice() });
+async function getBody(id){
+  const k = pend.get('body|' + id); if (k) return k.rec;
+  if (bodies.has(id)) return bodies.get(id);
+  let b = await getOne('body', id);
+  const c = cards.get(id);
+  if (c && (!b || (c.need && c.need > (b.ct || 0)))) b = await fetchBody(c) || b;
+  if (b) remember(id, b);
+  return b || null;
+}
+function usedImgs(b){ const s = new Set(); (b.pages || []).forEach(p => (p.strokes || []).forEach(x => { if (x.t === 'stk' && String(x.k).startsWith('u:')) s.add(x.k); })); return [...s]; }
+function writeBody(c, b){
+  b.id = c.id; b.ct = c.ct = Date.now(); c.sz = 0; c.op = Date.now(); delete c.need;
+  thumbs.delete(c.id); remember(c.id, b); put('body', b); putCard(c);
+}
+function newCard(deckId){
+  const d = decks.get(deckId), n = cardsIn(deckId), shape = d.shape || 'h', faces = d.faces || 2;
+  const last = n[n.length - 1];
+  const c = { id:newId(), deck:deckId, name:'Tarjeta ' + (n.length + 1), faces, shape, ord:(last ? last.ord || 0 : 0) + 1, made:Date.now() };
+  const tpl = d.tpl ? { type:d.tpl, mm:7 } : null;
+  writeBody(c, { pages:Array.from({ length:faces }, () => blankPage(shape, tpl && Object.assign({}, tpl))), own:[] });
+  return c;
+}
+
+/* ---------- drawing one side of a card ---------- */
+async function paintFace(pg, cssW, tapes, dpr){
+  const cv = document.createElement('canvas'), r = dpr || Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.max(1, Math.round(cssW * r)); cv.height = Math.max(1, Math.round(cv.width * pg.h / pg.w));
+  const sc = cv.width / pg.w, ctx = cv.getContext('2d', { alpha:false });
+  if (pg.tpl && String(pg.tpl.type).startsWith('img:')) await new Promise(res => { setTimeout(res, 1500); if (A.tplImage(pg.tpl.type, res)) res(); });
+  await A.stkPreload(pg.strokes);
+  await A.renderBase({ src:{ kind:'blank' }, tpl:pg.tpl, wPt:pg.w, hPt:pg.h, doc:{} }, ctx, sc, () => true, false);
+  for (const s of pg.strokes.filter(x => x.t === 'hl')){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; A.drawStroke(ctx, s, sc); ctx.restore(); }
+  const top = pg.strokes.filter(x => x.t !== 'hl' && (tapes || x.t !== 'tape'));
+  top.filter(x => x.st === 'lapiz').concat(top.filter(x => x.st !== 'lapiz')).forEach(s => A.drawStroke(ctx, s, sc));
+  return cv;
+}
+async function thumbOf(id){
+  if (thumbs.has(id)) return thumbs.get(id);
+  const c = cards.get(id); if (!c) return '';
+  const t = await getOne('thumbs', id).catch(() => null);
+  if (t && t.ct === c.ct){ thumbs.set(id, t.url); return t.url; }
+  const b = await getBody(id).catch(() => null); if (!b) return '';
+  const cv = await paintFace(b.pages[0], 340, true, 1), url = cv.toDataURL('image/jpeg', .8); cv.width = 0;
+  thumbs.set(id, url); tx(['thumbs'], 'readwrite', x => { x.objectStore('thumbs').put({ id, ct:c.ct, url }); }).catch(() => {});
+  return url;
+}
+let paintQ = Promise.resolve();
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; io.unobserve(e.target);
+  const im = e.target; paintQ = paintQ.then(async () => { if (!im.isConnected) return; const u = await thumbOf(im.dataset.th).catch(() => ''); if (u){ im.src = u; im.classList.add('ok'); } });
+}), { rootMargin:'200px' });
+const watchThumbs = root => root.querySelectorAll('img[data-th]').forEach(i => io.observe(i));
+
+/* ---------- styles ---------- */
+const css = document.createElement('style');
+css.textContent = `
+.mz{position:absolute;inset:0;z-index:13;background:var(--bg);display:flex;flex-direction:column}
+.mz-top{display:flex;align-items:center;gap:10px;padding:14px 18px 10px;flex-wrap:wrap}
+.mz-top h2{margin:0;font:700 22px/1.2 var(--font-display);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mz-sp{flex:1}
+.mz-crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:0 18px 6px;font-size:13.5px;color:var(--muted)}
+.mz-crumbs button{border:0;background:none;padding:8px 6px;font-weight:600;color:var(--muted);border-radius:8px}
+.mz-crumbs button:last-child{color:var(--fg)}
+.mz-body{flex:1;min-height:0;overflow:auto;padding:6px 18px 60px;touch-action:pan-y}
+.mz-sec{font-size:12.5px;font-weight:700;color:var(--muted);margin:16px 0 10px}
+.mz-sync{border:0;background:none;color:var(--muted);font-size:12.5px;font-weight:600;padding:8px 4px;display:inline-flex;gap:6px;align-items:center}
+.mz-sync.warn{color:#c9791a}.mz-sync.bad{color:var(--danger)}
+.mz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 18px}
+.mz-deck{position:relative;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0}
+.mz-pile{position:relative;aspect-ratio:1.42;margin:6px 8px 0}
+.mz-pile i{position:absolute;inset:0;border-radius:10px;background:#fff;border:1px solid rgba(40,50,80,.16);box-shadow:0 1px 3px rgba(20,30,50,.12)}
+.mz-pile i:nth-child(1){transform:rotate(-4deg) translate(-3px,3px)}.mz-pile i:nth-child(2){transform:rotate(2.6deg) translate(3px,1px)}
+.mz-pile b{position:absolute;inset:0;border-radius:10px;background:var(--c);display:grid;place-items:center;color:rgba(45,28,34,.62);box-shadow:0 1px 3px rgba(20,30,50,.18)}
+.mz-pile .n{position:absolute;left:8px;bottom:8px;background:#fff;color:#2b3346;border-radius:99px;font:700 11.5px/1 var(--font-ui);padding:5px 8px}
+.mz-star{position:absolute;top:2px;right:4px;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;padding:0;color:rgba(45,28,34,.45);z-index:2}
+.mz-star[aria-pressed="true"]{color:#8a5a00}.mz-star[aria-pressed="true"] svg{fill:#ffd45e}
+.mz-meta{display:flex;align-items:flex-start;gap:4px;padding:0 4px 0 10px}
+.mz-meta div{flex:1;min-width:0}.mz-meta strong{display:block;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.mz-meta small{color:var(--muted);font-size:12.5px}.mz-meta small em{font-style:normal;font-weight:700;color:var(--danger)}
+.mz-more{flex:none;width:36px;height:36px;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0;border-radius:10px}
+.mz-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
+.mz-card{display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer}
+.mz-th{aspect-ratio:1.42;border-radius:10px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;padding:0}
+.mz-th.sq{padding:0}.mz-th img{width:100%;height:100%;object-fit:contain;opacity:0}.mz-th img.ok{opacity:1}
+.mz-card.new .mz-th{background:none;border:1.5px dashed var(--muted);color:var(--fg);width:100%}
+.mz-empty{max-width:440px;margin:7vh auto 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--muted)}
+.mz-empty strong{font-size:19px;color:var(--fg)}
+.mz-menu{position:fixed;z-index:36}
+.mz-sheet .cb[aria-pressed="true"]{border-color:var(--accent)}
+.mz-cols{display:flex;flex-wrap:wrap;gap:9px}.mz-cols button{width:38px;height:38px;border-radius:50%;border:3px solid var(--surface);background:var(--c);box-shadow:0 0 0 1px var(--line);padding:0}
+.mz-cols button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--accent)}
+.mz-tree{display:flex;flex-direction:column;gap:2px;max-height:44vh;overflow:auto;margin:0 -6px}
+.mz-tree label,.mz-tree>button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;padding-left:calc(10px + var(--l,0)*24px);border-radius:10px;border:0;background:none;font-weight:600;font-size:14.5px;text-align:left}
+.mz-tree label span,.mz-tree>button span{flex:1;min-width:0;overflow-wrap:anywhere}.mz-tree small{color:var(--muted);font-weight:600}
+.mz-tree input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.mz-tree i{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none}
+.mz-tree>button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent)}.mz-tree>button:disabled{opacity:.35}
+.cardbar{display:flex;align-items:center;gap:8px;padding:7px 12px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.cardbar[hidden]{display:none}.cardbar>*{flex:none}.cardbar>.mz-sp{flex:1}
+.cardbar .btn{height:40px;padding:0 12px;white-space:nowrap}.cardbar .back span{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.cardbar .seg button{min-height:34px;white-space:nowrap}
+.cardbar .st{font-size:12.5px;color:var(--muted);font-weight:600;white-space:nowrap}.cardbar .st.bad{background:var(--danger);color:#fff;padding:7px 10px;border-radius:9px}
+.app.card-on{grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.app.focus.card-on{grid-template-rows:auto minmax(0,1fr)}.app.focus.card-on .cardbar{padding-left:62px}
+.app.card-on #pagesBtn,.app.card-on #noteBtn,.app.card-on #markBtn,.app.card-on #cardsBtn,.app.card-on #searchBtn{display:none}
+.app.card-on .pages{padding-bottom:60px}
+.app.card-on ~ .note-chip [data-nc="note"]{display:none}
+.app.card-on .pnum{right:auto;left:2px;font-weight:600}
+.mzr{position:fixed;inset:0;z-index:26;background:var(--desk);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);user-select:none;-webkit-user-select:none}
+.mzr[hidden]{display:none}
+.mzr-top{display:flex;align-items:center;gap:8px;padding:10px 14px}
+.mzr-top .t{flex:1;min-width:0;text-align:center}.mzr-top strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.mzr-top small{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+.mzr-stage{flex:1;min-height:0;position:relative;touch-action:none;overflow:hidden}
+.mzr-pile{position:absolute;inset:0;transform-origin:50% 50%}
+.mzr-c{position:absolute;left:50%;top:50%;width:var(--w);height:var(--h);margin:calc(var(--h)/-2) 0 0 calc(var(--w)/-2);perspective:1800px;will-change:transform;transition:transform .42s cubic-bezier(.22,1.12,.36,1)}
+.mzr-c.drag{transition:none}
+.mzr-f{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.3,.9,.3,1)}
+.mzr-c.flip .mzr-f{transform:rotateY(180deg)}
+.mzr-s{position:absolute;inset:0;background:#fff;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1px 2px rgba(20,30,50,.2),0 8px 20px rgba(20,30,50,.16)}
+.mzr-s.b{transform:rotateY(180deg)}
+.mzr-s canvas,.mzr-s svg{position:absolute;inset:0;width:100%;height:100%;display:block}.mzr-s svg{pointer-events:none}
+.mzr-tag{position:absolute;top:16px;left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:99px;font-weight:700;font-size:16px;color:#1b2433;opacity:0;z-index:40;pointer-events:none}
+.g1{background:#f7c6cc}.g3{background:#c6ead0}.g4{background:#bfe0f5}
+.mzr-foot{padding:10px 14px 14px;min-height:78px;display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box}
+.mzr-foot .btn{height:52px;min-width:190px;justify-content:center;font-size:15.5px}
+.mzr-foot .gr{flex:1;max-width:220px;height:56px;border:0;border-radius:14px;color:#1b2433;font-weight:700;font-size:15.5px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mzr-foot .gr small{font-weight:500;font-size:12px}
+.mzr-mesa{position:absolute;inset:0;overflow:auto;padding:16px 26px 40px;box-sizing:border-box;touch-action:pan-y;transform-origin:50% 40%;animation:mzIn .34s cubic-bezier(.2,.9,.3,1)}
+@keyframes mzIn{from{transform:scale(1.5);opacity:0}to{transform:none;opacity:1}}
+.mzr-mesa .g{display:flex;flex-wrap:wrap;gap:34px 38px;justify-content:center;align-items:flex-start;padding-top:12px}
+.mzr-st{width:210px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:14px;transition:transform .25s}
+.mzr-st .p{position:relative;width:200px;height:142px}
+.mzr-st .p span{position:absolute;inset:0;border-radius:9px;background:#fff;box-shadow:0 1px 4px rgba(20,30,50,.25);overflow:hidden;display:grid;place-items:center;border-top:7px solid var(--c)}
+.mzr-st img{width:100%;height:100%;object-fit:contain;opacity:0;min-height:0}.mzr-st img.ok{opacity:1}
+.mzr-st b{font-size:14.5px;overflow-wrap:anywhere}.mzr-st small{color:var(--muted);font-weight:600;margin-top:-10px}
+.mzr-st.done{opacity:.55}
+.mzr-end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+.mzr-end strong{font-size:24px}.mzr-end p{margin:0;color:var(--muted);max-width:420px}.mzr-end div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+@media (max-width:640px){.mz-grid,.mz-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.mz-top{padding:12px 12px 8px}.mz-body{padding:4px 12px 60px}.mz-crumbs{padding:0 12px 4px}.mzr-foot .btn{min-width:0;flex:1}.mzr-top .btn span{display:none}.mzr-st{width:150px}.mzr-st .p{width:140px;height:100px}}
+@media (prefers-reduced-motion:reduce){.mzr-c,.mzr-f,.mzr-mesa{transition-duration:.01s;animation-duration:.01s}}
+`;
+document.head.appendChild(css);
+
+/* ---------- screens ---------- */
+const root = document.createElement('section'); root.className = 'mz'; root.hidden = true; root.setAttribute('aria-label', 'Mazos'); $('#stage').appendChild(root);
+const bar = document.createElement('div'); bar.className = 'cardbar'; bar.hidden = true; $('#stage').before(bar);
+const wrap = document.createElement('div'); wrap.className = 'sheet-wrap'; wrap.hidden = true; wrap.innerHTML = '<section class="sheet mz-sheet" role="dialog" aria-modal="true"></section>'; document.body.appendChild(wrap);
+const sheet = wrap.firstChild;
+const menu = document.createElement('div'); menu.className = 'menu mz-menu'; menu.hidden = true; document.body.appendChild(menu);
+const rev = document.createElement('section'); rev.className = 'mzr'; rev.hidden = true; rev.setAttribute('aria-label', 'Repasar'); document.body.appendChild(rev);
+const imgIn = document.createElement('input'); imgIn.type = 'file'; imgIn.accept = 'image/*'; imgIn.hidden = true; document.body.appendChild(imgIn);
+
+async function show(deckId, v){
+  A.showHome(); on = true; root.hidden = false;
+  if (v) view = v;
+  if (deckId !== undefined) cur = deckId;
+  A.renderTabs(); $('#docName').textContent = 'Mazos'; $('#docMeta').textContent = '';
+  if (!loaded) root.innerHTML = '<div class="mz-empty">Abriendo tus mazos…</div>';
+  try { await load(); }
+  catch(e){ console.warn(e); root.innerHTML = '<div class="mz-empty"><strong>No pude abrir tus mazos</strong><span>No se borró nada. La tableta no dejó leer la memoria del navegador.</span><button type="button" class="btn primary" data-a="retry">Reintentar</button></div>'; return; }
+  render(); markSync(1500, true);
+}
+function hide(){ if (on){ on = false; root.hidden = true; } menu.hidden = true; }
+function syncLabel(){
+  if (saveSt === 'error') return ['bad', 'cloud', 'No se está guardando en la tableta'];
+  return { none:['warn', 'cloud', 'Solo en la tableta · Conectar Drive'], auth:['warn', 'cloud', 'Guardado en la tableta · Toca para subir a Drive'], offline:['', 'cloud', 'Guardado en la tableta · Sin internet'], pend:['', 'cloud', 'Guardado en la tableta · Sube en un momento'],
+    saving:['', 'cloud', 'Subiendo a Drive…'], error:['warn', 'cloud', 'Guardado en la tableta · Reintentar Drive'], saved:['', 'check', 'Guardado en la tableta y en Drive'] }[driveSt] || ['', 'check', 'Guardado en la tableta'];
+}
+function paintSync(){ const b = root.querySelector('.mz-sync'); if (!b) return; const [c, ic, t] = syncLabel(); b.className = 'mz-sync ' + c; b.innerHTML = svg(ic, 16) + t; }
+function deckTile(d, showPath){
+  const all = cardsUnder(tree(d.id)), due = all.filter(isDue).length, sub = kids(d.id).length;
+  return `<div class="mz-deck" role="button" tabindex="0" data-deck="${d.id}" aria-label="Abrir mazo ${esc(d.name)}">
+    <div class="mz-pile" style="--c:${d.color}"><i></i><i></i><b>${svg('cards', 34)}</b>${sub ? `<span class="n">${plural(sub, 'submazo', 'submazos')}</span>` : ''}
+      <button type="button" class="mz-star" data-star="${d.id}" aria-pressed="${!!d.fav}" aria-label="${d.fav ? 'Quitar de Mis favoritos' : 'Agregar a Mis favoritos'}">${svg('star', 24)}</button></div>
+    <div class="mz-meta"><div><strong>${esc(d.name)}</strong><small>${showPath && d.parent ? esc(pathTxt(d.parent)) + '<br>' : ''}${plural(all.length, 'tarjeta', 'tarjetas')}${due ? ` · <em>${due} para hoy</em>` : ''}</small></div>
+      <button type="button" class="mz-more" data-dmenu="${d.id}" aria-label="Opciones de ${esc(d.name)}">${svg('dots', 20)}</button></div></div>`;
+}
+function cardTile(c){
+  return `<div class="mz-card" role="button" tabindex="0" data-card="${c.id}" aria-label="Abrir ${esc(c.name)}"><div class="mz-th"><img alt="" data-th="${c.id}"></div>
+    <div class="mz-meta" style="padding-left:2px"><div><strong style="font-size:14px">${esc(c.name)}</strong><small>${dueTxt(c)}${c.faces === 2 ? ' · 2 caras' : ''}</small></div><button type="button" class="mz-more" data-cmenu="${c.id}" aria-label="Opciones de ${esc(c.name)}">${svg('dots', 20)}</button></div></div>`;
+}
+function render(){
+  if (!on || !loaded) return;
+  if (cur && !live(decks.get(cur))) cur = null;
+  const keep = root.querySelector('.mz-body'), st = keep && root.dataset.at === view + cur ? keep.scrollTop : 0;
+  const d = cur && decks.get(cur), all = d ? cardsUnder(tree(d.id)) : allCards(), due = all.filter(isDue).length;
+  let h = '<div class="mz-top">';
+  if (d) h += `<button type="button" class="btn back-btn" data-a="up" aria-label="Volver">${svg('left', 18)}</button><h2>${esc(d.name)}</h2><button type="button" class="mz-star" style="position:static;color:var(--muted)" data-star="${d.id}" aria-pressed="${!!d.fav}" aria-label="${d.fav ? 'Quitar de Mis favoritos' : 'Agregar a Mis favoritos'}">${svg('star', 24)}</button>`;
+  else h += `<div class="seg"><button type="button" data-v="decks" aria-pressed="${view === 'decks'}">Mis mazos</button><button type="button" data-v="fav" aria-pressed="${view === 'fav'}">Mis favoritos</button><button type="button" data-v="trash" aria-pressed="${view === 'trash'}">Papelera</button></div>`;
+  h += '<span class="mz-sp"></span>';
+  if (view !== 'trash' || d){
+    if (all.length) h += `<button type="button" class="btn${d ? '' : ' primary'}" data-a="review">${svg('cards', 18)}Repasar${due ? ` (${due})` : ''}</button>`;
+    if (!d) h += `<button type="button" class="btn${all.length ? '' : ' primary'}" data-a="newdeck">${svg('plus', 18)}Nuevo mazo</button>`;
+    else { if (level(d.id) < MAX_LEVEL) h += `<button type="button" class="btn" data-a="newdeck">${svg('plus', 18)}Submazo</button>`; h += `<button type="button" class="btn primary" data-a="newcard">${svg('plus', 18)}Tarjeta</button>`; }
+  }
+  h += '</div>';
+  if (d) h += `<nav class="mz-crumbs" aria-label="Ubicación"><button type="button" data-go="">${view === 'fav' ? 'Mis favoritos' : 'Mis mazos'}</button>${path(d.id).map(x => `›<button type="button" data-go="${x.id}">${esc(x.name)}</button>`).join('')}</nav>`;
+  h += '<div class="mz-body"><button type="button" class="mz-sync"></button>';
+  if (d){
+    const sub = kids(d.id), cs = cardsIn(d.id);
+    if (sub.length) h += `<div class="mz-sec">Submazos</div><div class="mz-grid">${sub.map(x => deckTile(x)).join('')}</div><div class="mz-sec">Tarjetas de este mazo</div>`;
+    h += `<div class="mz-cards"><div class="mz-card new" role="button" tabindex="0" data-a="newcard"><div class="mz-th">${svg('plus', 28)}</div><strong style="font-size:14px;padding-left:2px">Nueva tarjeta</strong></div>${cs.map(cardTile).join('')}</div>`;
+  } else if (view === 'trash') h += trashHtml();
+  else {
+    const list = view === 'fav' ? [...decks.values()].filter(x => live(x) && x.fav).sort(byName) : kids(null);
+    if (list.length) h += `<div class="mz-grid" style="margin-top:10px">${list.map(x => deckTile(x, view === 'fav')).join('')}</div>`;
+    else h += view === 'fav' ? `<div class="mz-empty">${svg('star', 40)}<strong>Aún no tienes favoritos</strong><span>Toca la estrella de un mazo o submazo y aparecerá aquí.</span></div>`
+      : `<div class="mz-empty">${svg('cards', 44)}<strong>Crea tu primer mazo</strong><span>Por ejemplo, Cirugía general. Adentro puedes poner submazos y tarjetas escritas con tu lápiz.</span><button type="button" class="btn primary" data-a="newdeck">${svg('plus', 18)}Nuevo mazo</button></div>`;
+  }
+  root.innerHTML = h + '</div>'; root.dataset.at = view + cur;
+  root.querySelector('.mz-body').scrollTop = st; paintSync(); watchThumbs(root);
+}
+/* ---------- bin: what you delete can be brought back for 30 days ---------- */
+function trashRoots(){ return [...decks.values()].map(x => ['deck', x]).concat([...cards.values()].map(x => ['card', x])).filter(([, x]) => x.del && !x.gone && x.dg === x.id).sort((a, b) => b[1].del - a[1].del); }
+function trashHtml(){
+  const L = trashRoots();
+  if (!L.length) return `<div class="mz-empty">${svg('trash', 40)}<strong>La papelera está vacía</strong><span>Lo que elimines se queda aquí 30 días por si te arrepientes.</span></div>`;
+  return `<div class="mz-tree" style="max-height:none;margin-top:8px">${L.map(([k, x]) => `<label style="cursor:default">${svg(k === 'deck' ? 'cards' : 'fdoc', 20)}<span>${esc(x.name)}<br><small>${k === 'deck' ? 'Mazo con ' + plural([...cards.values()].filter(c => c.dg === x.id && !c.gone).length, 'tarjeta', 'tarjetas') : 'Tarjeta'} · se borra en ${plural(Math.max(1, Math.ceil((x.del + KEEP_TRASH - Date.now()) / DAY)), 'día', 'días')}</small></span><button type="button" class="btn" data-restore="${x.id}">Recuperar</button></label>`).join('')}</div>`;
+}
+function remove(id){
+  const t = Date.now(), d = decks.get(id);
+  const set = x => { x.del = t; x.dg = id; };
+  if (d){ const ids = tree(id); cardsUnder(ids).forEach(c => { set(c); putCard(c); A.closeCard(c.id); }); ids.forEach(i => { const x = decks.get(i); set(x); putDeck(x); }); if (cur && ids.includes(cur)) cur = d.parent || null; }
+  else { const c = cards.get(id); set(c); putCard(c); A.closeCard(id); }
+  toast('Está en la papelera por 30 días'); render();
+}
+function restore(id){
+  const back = x => { delete x.del; delete x.dg; };
+  const ds = [...decks.values()].filter(x => x.dg === id && !x.gone), cs = [...cards.values()].filter(x => x.dg === id && !x.gone);
+  ds.forEach(x => { back(x); if (x.id === id && x.parent && !live(decks.get(x.parent))) x.parent = null; });
+  if (cs.length && !ds.length && !live(decks.get(cs[0].deck))){
+    let r = [...decks.values()].find(x => live(x) && x.name === 'Recuperadas' && !x.parent);
+    if (!r) r = { id:newId(), parent:null, name:'Recuperadas', color:COLORS[4], shape:'h', faces:2 };
+    putDeck(r); cs[0].deck = r.id;
+  }
+  ds.forEach(putDeck); cs.forEach(c => { back(c); putCard(c); });
+  toast('Recuperado'); render();
+}
+function purge(){
+  const lim = Date.now() - KEEP_TRASH;
+  for (const c of cards.values()) if (c.del && !c.gone && c.del < lim){ c.gone = 1; bodies.delete(c.id); tx(['body', 'thumbs'], 'readwrite', t => { t.objectStore('body').delete(c.id); t.objectStore('thumbs').delete(c.id); }).catch(() => {}); putCard(c); }
+  for (const d of decks.values()) if (d.del && !d.gone && d.del < lim){ d.gone = 1; putDeck(d); }
+}
+
+/* ---------- small windows ---------- */
+let S = null;
+const head = t => `<header class="sheet-h"><h2>${t}</h2><button class="icon-btn" type="button" data-s="close" aria-label="Cerrar">${svg('close')}</button></header>`;
+const foot = l => `<div class="dlg-foot"><button type="button" class="btn" data-s="close">Cancelar</button><button type="button" class="btn primary" data-s="ok">${l}</button></div>`;
+const chips = (k, v, L) => `<div class="chips">${L.map(([x, l]) => `<button type="button" class="cb" data-set="${k}" data-val="${x}" aria-pressed="${String(v) === String(x)}">${l}</button>`).join('')}</div>`;
+function openSheet(s){ S = s; paintSheet(); wrap.hidden = false; }
+function closeSheet(){ wrap.hidden = true; S = null; }
+function treeRows(ids, fn, l = 0){ return ids.map(d => fn(d, l) + treeRows(kids(d.id), fn, l + 1)).join(''); }
+function paintSheet(){
+  const s = S; let h = '';
+  if (s.k === 'deck'){
+    h = head(s.id ? 'Editar mazo' : s.parent ? 'Nuevo submazo' : 'Nuevo mazo') +
+      `<div class="group"><div class="fields" style="margin-top:0"><label class="field">Nombre<input type="text" id="mzName" maxlength="80" value="${esc(s.name)}" placeholder="Ej.: Patología intestinal"></label></div>${s.parent && !s.id ? `<p class="hint">Dentro de ${esc(pathTxt(s.parent))}</p>` : ''}</div>
+      <div class="group"><div class="lab">Color</div><div class="mz-cols">${COLORS.map(c => `<button type="button" data-set="color" data-val="${c}" style="--c:${c}" aria-pressed="${c === s.color}" aria-label="Color ${c}"></button>`).join('')}</div></div>
+      <div class="group"><div class="lab">Tamaño de las tarjetas</div>${chips('shape', s.shape, Object.entries(SHAPES).map(([k, x]) => [k, x.name]))}</div>
+      <div class="group"><div class="lab">Caras</div>${chips('faces', s.faces, [[2, 'Anverso y reverso'], [1, 'Una sola cara']])}</div>
+      <div class="group"><div class="lab">Fondo</div>${chips('tpl', s.tpl, [['', 'Liso'], ['lines', 'Rayado'], ['grid', 'Cuadriculado'], ['dots', 'Punteado']])}<p class="hint">Así nacen las tarjetas nuevas de este mazo. Puedes cambiar cada una después.</p></div>` + foot(s.id ? 'Guardar' : 'Crear mazo');
+  } else if (s.k === 'name') h = head('Nombre de la tarjeta') + `<div class="group"><div class="fields" style="margin-top:0"><label class="field">Nombre<input type="text" id="mzName" maxlength="80" value="${esc(s.name)}"></label></div></div>` + foot('Guardar');
+  else if (s.k === 'move'){
+    const ban = s.deck ? new Set(tree(s.id)) : new Set(), room = s.deck ? MAX_LEVEL - height(s.id) : MAX_LEVEL;
+    h = head('Mover a…') + `<div class="group"><div class="mz-tree">${s.deck ? `<button type="button" data-set="to" data-val="" aria-pressed="${s.to === ''}"><span>Mis mazos (primer nivel)</span></button>` : ''}${treeRows(kids(null), (d, l) => `<button type="button" style="--l:${l};--c:${d.color}" data-set="to" data-val="${d.id}" aria-pressed="${s.to === d.id}" ${ban.has(d.id) || l + 1 > room ? 'disabled' : ''}><i></i><span>${esc(d.name)}</span></button>`)}</div></div>` + foot('Mover');
+  } else if (s.k === 'scope'){
+    const n = pool([...s.sel], s.mode).length;
+    h = head('¿Qué quieres repasar?') + `<div class="group"><div class="mz-tree">${treeRows(kids(null), (d, l) => { const c = cardsUnder(tree(d.id)); return `<label style="--l:${l};--c:${d.color}"><input type="checkbox" data-pick="${d.id}" ${tree(d.id).every(i => s.sel.has(i)) ? 'checked' : ''}><i></i><span>${esc(d.name)}</span><small>${s.mode === 'due' ? c.filter(isDue).length + ' hoy' : c.length}</small></label>`; })}</div>
+      <div class="chips" style="margin-top:8px"><button type="button" class="cb" data-s="all">Marcar todos</button><button type="button" class="cb" data-s="none">Desmarcar</button></div></div>
+      <div class="group"><div class="lab">Modo</div>${chips('mode', s.mode, [['due', 'Las que tocan hoy'], ['free', 'Todas, repaso libre']])}<p class="hint">${s.mode === 'due' ? 'Los botones deciden cuándo vuelve cada tarjeta.' : 'Pasas todas las tarjetas sin cambiar sus fechas.'}</p></div>
+      <div class="row"><div class="lab">Mezclar las tarjetas</div><input type="checkbox" class="switch" data-mix ${s.mix ? 'checked' : ''} aria-label="Mezclar las tarjetas"></div>
+      <div class="dlg-foot"><button type="button" class="btn" data-s="close">Cancelar</button><button type="button" class="btn primary" data-s="ok" ${n ? '' : 'disabled'}>${n ? 'Repasar ' + plural(n, 'tarjeta', 'tarjetas') : s.sel.size ? 'Nada para hoy' : 'Elige un mazo'}</button></div>`;
+  }
+  const y = sheet.scrollTop, ty = sheet.querySelector('.mz-tree') && sheet.querySelector('.mz-tree').scrollTop;
+  sheet.innerHTML = h; sheet.scrollTop = y; if (ty) sheet.querySelector('.mz-tree').scrollTop = ty;
+}
+sheet.addEventListener('input', e => { if (e.target.id === 'mzName') S.name = e.target.value; });
+sheet.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mzName'){ e.preventDefault(); sheetOk(); } });
+sheet.addEventListener('change', e => {
+  if (e.target.dataset.mix !== undefined){ S.mix = e.target.checked; return; }
+  const id = e.target.dataset.pick; if (!id) return;
+  tree(id).forEach(i => { if (e.target.checked) S.sel.add(i); else S.sel.delete(i); });
+  if (!e.target.checked) path(id).forEach(p => S.sel.delete(p.id)); /* the parent is no longer whole */
+  paintSheet();
+});
+wrap.addEventListener('click', e => {
+  if (e.target === wrap){ closeSheet(); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.set){ S[b.dataset.set] = b.dataset.set === 'faces' ? +b.dataset.val : b.dataset.val; paintSheet(); return; }
+  const a = b.dataset.s;
+  if (a === 'close') closeSheet(); else if (a === 'ok') sheetOk();
+  else if (a === 'all'){ [...decks.values()].filter(live).forEach(d => S.sel.add(d.id)); paintSheet(); } else if (a === 'none'){ S.sel.clear(); paintSheet(); }
+});
+function sheetOk(){
+  const s = S;
+  if (s.k === 'deck'){
+    const name = s.name.trim(); if (!name){ toast('Escribe un nombre para el mazo'); sheet.querySelector('#mzName').focus(); return; }
+    const d = s.id ? decks.get(s.id) : { id:newId(), parent:s.parent || null, made:Date.now() };
+    Object.assign(d, { name, color:s.color, shape:s.shape, faces:s.faces, tpl:s.tpl || '' }); putDeck(d);
+  } else if (s.k === 'name'){ const n = s.name.trim(); if (!n) return; renameCard(s.id, n); }
+  else if (s.k === 'move'){
+    if (s.to == null){ toast('Elige a dónde moverlo'); return; }
+    if (s.deck){ const d = decks.get(s.id); d.parent = s.to || null; putDeck(d); } else { const c = cards.get(s.id), l = cardsIn(s.to); c.deck = s.to; c.ord = (l.length ? l[l.length - 1].ord || 0 : 0) + 1; putCard(c); }
+    toast('Listo, ya está movido');
+  } else if (s.k === 'scope'){ const ids = [...s.sel]; closeSheet(); A.prefs.mzMix = s.mix; A.savePrefs(); startReview(ids, s.mode, s.mix); return; }
+  closeSheet(); render();
+}
+function deckSheet(id, parent){ const d = id && decks.get(id), p = parent && decks.get(parent); openSheet({ k:'deck', id, parent, name:d ? d.name : '', color:d ? d.color : p ? p.color : COLORS[kids(null).length % COLORS.length], shape:(d || p || {}).shape || 'h', faces:(d || p || {}).faces || 2, tpl:(d || p || {}).tpl || '' }); if (!d) setTimeout(() => { const i = $('#mzName'); if (i) i.focus(); }, 60); }
+function renameCard(id, n){ const c = cards.get(id); c.name = n; putCard(c); const d = A.docs.find(x => x.cardId === id); if (d){ d.name = n; A.renderTabs(); if (A.doc() === d) A.updateDocMeta(); } }
+let menuFor = null;
+function openMenu(btn, items, id){
+  menuFor = id; menu.innerHTML = items.map(([a, ic, l]) => `<button type="button" data-m="${a}">${svg(ic, 20)}${l}</button>`).join('');
+  menu.hidden = false; const r = btn.getBoundingClientRect();
+  menu.style.left = clamp(r.right - menu.offsetWidth, 8, innerWidth - menu.offsetWidth - 8) + 'px'; menu.style.top = clamp(r.bottom + 4, 8, innerHeight - menu.offsetHeight - 8) + 'px';
+}
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; }, true);
+menu.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; menu.hidden = true;
+  const id = menuFor, a = b.dataset.m;
+  if (a === 'edit') deckSheet(id);
+  else if (a === 'sub') deckSheet(null, id);
+  else if (a === 'mvd') openSheet({ k:'move', deck:true, id, to:null });
+  else if (a === 'mvc') openSheet({ k:'move', id, to:null });
+  else if (a === 'ren') openSheet({ k:'name', id, name:cards.get(id).name });
+  else if (a === 'dup') duplicate(id);
+  else if (a === 'del') remove(id);
+});
+async function duplicate(id){
+  const c = cards.get(id), b = await getBody(id).catch(() => null); if (!b){ noBody(); return; }
+  if (b.own && b.own.length){ b.own = []; put('body', b); }
+  const n = Object.assign({}, c, { id:newId(), name:c.name + ' (copia)', ord:(c.ord || 0) + .001, made:Date.now() });
+  ['fid', 'up', 'need'].forEach(k => delete n[k]);
+  writeBody(n, { pages:JSON.parse(JSON.stringify(b.pages)), own:[] }); render();
+}
+const noBody = () => toast(navigator.onLine ? 'Esta tarjeta está en tu Drive. Toca «subir a Drive» arriba para entrar a tu cuenta y vuelve a abrirla.' : 'Esta tarjeta está en tu Drive: necesitas internet para abrirla.');
+const star = id => { const d = decks.get(id); d.fav = !d.fav; putDeck(d); toast(d.fav ? 'Agregado a Mis favoritos' : 'Quitado de Mis favoritos'); render(); };
+root.addEventListener('click', e => {
+  const q = s => e.target.closest(s); let b;
+  if ((b = q('[data-star]'))){ star(b.dataset.star); return; }
+  if ((b = q('[data-dmenu]'))){ const id = b.dataset.dmenu; openMenu(b, [['edit', 'edit', 'Editar']].concat(level(id) < MAX_LEVEL ? [['sub', 'plus', 'Crear submazo']] : [], [['mvd', 'folder', 'Mover'], ['del', 'trash', 'Eliminar']]), id); return; }
+  if ((b = q('[data-cmenu]'))){ openMenu(b, [['ren', 'edit', 'Cambiar nombre'], ['dup', 'dup', 'Duplicar'], ['mvc', 'folder', 'Mover'], ['del', 'trash', 'Eliminar']], b.dataset.cmenu); return; }
+  if ((b = q('[data-restore]'))){ restore(b.dataset.restore); return; }
+  if (q('.mz-sync')){ syncTap(); return; }
+  if ((b = q('[data-v]'))){ view = b.dataset.v; cur = null; render(); return; }
+  if ((b = q('[data-go]'))){ cur = b.dataset.go || null; render(); return; }
+  if ((b = q('[data-a]'))){
+    const a = b.dataset.a;
+    if (a === 'newdeck') deckSheet(null, cur); else if (a === 'newcard') openCard(newCard(cur).id, true);
+    else if (a === 'up'){ const p = decks.get(cur).parent; cur = view === 'fav' && decks.get(cur).fav ? null : p || null; render(); }
+    else if (a === 'retry') show(); else if (a === 'review') askReview();
+    return;
+  }
+  if ((b = q('[data-card]'))){ openCard(b.dataset.card); return; }
+  if ((b = q('[data-deck]'))){ cur = b.dataset.deck; render(); }
+});
+root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[role="button"]')) e.target.click(); });
+
+/* ---------- writing a card: the normal DrawSky page with a small bar on top ---------- */
+async function openCard(id, fresh){
+  const c = cards.get(id); if (!c) return;
+  const was = A.docs.find(x => x.cardId === id); if (was){ A.switchTo(was); return; }
+  let b = null; try { b = await getBody(id); } catch(e){ console.warn(e); }
+  if (!b || !Array.isArray(b.pages) || !b.pages.length){ noBody(); return; } /* never open as empty something that could not be read */
+  A.docs.filter(x => x.kind === 'card').forEach(x => A.closeCard(x.cardId, true));
+  const pages = JSON.parse(JSON.stringify(b.pages));
+  const d = A.newDoc({ name:c.name, key:'mz:' + id, kind:'card', cardId:id, own:(b.own || []).slice(), back:c.faces === 1 ? pages[1] || null : null });
+  d.pages = pages.slice(0, c.faces).map(sp => A.makePage(d, sp));
+  c.op = Date.now(); put('cards', c);
+  A.addDoc(d);
+  if (fresh && !/^(pen1|pen2|hl|text)$/.test(A.tool())) A.setTool('pen1');
+}
+function saveDoc(d){
+  const c = cards.get(d.cardId); if (!c) return;
+  const pages = d.pages.map(specOf); if (d.pages.length === 1 && d.back) pages.push(d.back);
+  c.faces = d.pages.length;
+  writeBody(c, { pages, own:d.own || [] }); markSync(60000);
+}
+function onDoc(d){ /* called when a file is shown */
+  const is = !!d && d.kind === 'card'; bar.hidden = !is; document.querySelector('.app').classList.toggle('card-on', is);
+  if (is) paintBar(d);
+}
+function paintBar(d){
+  const c = cards.get(d.cardId), k = decks.get(c.deck), L = cardsIn(c.deck), i = L.indexOf(c), two = d.pages.length === 2;
+  bar.innerHTML = `<button type="button" class="btn back" data-b="back" aria-label="Volver al mazo">${svg('left', 18)}<span>${esc(k ? k.name : 'Mazos')}</span></button>
+    <div class="seg"><button type="button" data-b="prev" aria-label="Tarjeta anterior" ${i > 0 ? '' : 'disabled'}>${svg('left', 16)}</button><button type="button" disabled style="opacity:1;font-variant-numeric:tabular-nums">${i + 1} de ${L.length}</button><button type="button" data-b="next" aria-label="Tarjeta siguiente" ${i < L.length - 1 ? '' : 'disabled'}>${svg('right', 16)}</button></div>
+    ${two ? '<div class="seg"><button type="button" data-b="f0">Anverso</button><button type="button" data-b="f1">Reverso</button></div>' : ''}
+    <button type="button" class="btn" data-b="img">${svg('image', 18)}Imagen</button>
+    <button type="button" class="btn" data-b="faces">${two ? 'Dejar una cara' : 'Agregar reverso'}</button>
+    <button type="button" class="btn" data-b="shape">${c.shape === 'h' ? 'Hacer cuadrada' : 'Hacer horizontal'}</button>
+    <span class="mz-sp"></span><span class="st" role="status"></span>
+    <button type="button" class="btn primary" data-b="new">${svg('plus', 18)}Nueva tarjeta</button>`;
+  paintBarState();
+}
+function paintBarState(){ const s = bar.querySelector('.st'); if (!s) return; s.textContent = saveSt === 'error' ? 'No se está guardando: no cierres' : saveSt === 'busy' ? 'Guardando…' : 'Guardada'; s.classList.toggle('bad', saveSt === 'error'); }
+bar.addEventListener('click', e => {
+  const b = e.target.closest('button'), d = A.doc(); if (!b || !d || d.kind !== 'card') return;
+  A.commit();
+  const c = cards.get(d.cardId), L = cardsIn(c.deck), i = L.indexOf(c), a = b.dataset.b;
+  if (a === 'back'){ A.closeCard(d.cardId); show(c.deck); markSync(3000); }
+  else if (a === 'prev' || a === 'next'){ const n = L[i + (a === 'next' ? 1 : -1)]; if (n) openCard(n.id); }
+  else if (a === 'f0' || a === 'f1') A.scrollToPage(a === 'f0' ? 0 : 1);
+  else if (a === 'new') openCard(newCard(c.deck).id, true);
+  else if (a === 'img') imgIn.click();
+  else if (a === 'faces'){
+    if (d.pages.length === 2){ const p = d.pages.pop(); d.back = specOf(p); A.releasePage(p); d.undo = d.undo.filter(h => h.page !== p); d.redo = d.redo.filter(h => h.page !== p); if (d.back.strokes.length) toast('Tu reverso queda guardado: vuelve al tocar «Agregar reverso»'); }
+    else { const f = d.pages[0]; d.pages.push(A.makePage(d, d.back || { src:{ kind:'blank' }, w:f.wPt, h:f.hPt, tpl:f.tpl ? Object.assign({}, f.tpl) : null, strokes:[] })); d.back = null; }
+    saveDoc(d); A.remount(); paintBar(d); if (d.pages.length === 2) A.scrollToPage(1);
+  } else if (a === 'shape'){
+    c.shape = c.shape === 'h' ? 's' : 'h'; const z = SHAPES[c.shape];
+    const fit = (w, h, S0) => { const k = Math.min(z.w / w, z.h / h), ox = (z.w - w * k) / 2, oy = (z.h - h * k) / 2; return S0.map(s => A.xfStroke(s, (x, y) => [x * k + ox, y * k + oy], k)); };
+    d.pages.forEach(p => { p.strokes = fit(p.wPt, p.hPt, p.strokes); p.wPt = z.w; p.hPt = z.h; A.releasePage(p); });
+    if (d.back) d.back = Object.assign({}, d.back, { strokes:fit(d.back.w, d.back.h, d.back.strokes), w:z.w, h:z.h });
+    d.undo = []; d.redo = []; saveDoc(d); A.remount(); paintBar(d);
+  }
+});
+imgIn.addEventListener('change', () => {
+  const f = imgIn.files && imgIn.files[0]; imgIn.value = ''; const v = f && A.viewCenter();
+  if (v) A.pasteImage(v.p, v.x, v.y, f);
+});
+
+/* ---------- review ---------- */
+let R = null;
+function pool(ids, mode){ const c = cardsUnder(ids); return mode === 'due' ? c.filter(isDue) : c; }
+function askReview(){
+  if (cur){ const ids = tree(cur); startReview(ids, pool(ids, 'due').length ? 'due' : 'free', A.prefs.mzMix !== false); return; }
+  const sel = new Set(); (view === 'fav' ? [...decks.values()].filter(d => live(d) && d.fav) : kids(null)).forEach(d => tree(d.id).forEach(i => sel.add(i)));
+  openSheet({ k:'scope', sel, mode:pool([...sel], 'due').length ? 'due' : 'free', mix:A.prefs.mzMix !== false });
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function startReview(ids, mode, mix){
+  const order = new Map(ids.map((d, i) => [d, i]));
+  let L = pool(ids, mode); if (!L.length) return;
+  if (mix) shuffle(L); else L.sort((a, b) => order.get(a.deck) - order.get(b.deck) || (a.ord || 0) - (b.ord || 0));
+  if (mode === 'free') toastFree(ids);
+  R = { ids, mode, mix, q:L.map(c => c.id), past:[], filter:null, els:new Map(), seen:false, total:L.length, again:0, mesa:false, tok:0 };
+  rev.hidden = false; rev.innerHTML = `<div class="mzr-top"><button type="button" class="icon-btn" data-r="close" aria-label="Terminar repaso">${svg('close')}</button><button type="button" class="btn" data-r="undo">${svg('undo', 18)}<span>Volver</span></button><div class="t"><strong></strong><small></small></div><button type="button" class="btn" data-r="mesa">${svg('pages', 18)}<span>Ver la mesa</span></button></div><div class="mzr-stage"></div><div class="mzr-foot"></div>`;
+  deal();
+}
+function toastFree(ids){ if (!pool(ids, 'due').length) toast('Nada pendiente para hoy. Esto es repaso libre: no cambia las fechas.'); }
+const stage = () => rev.querySelector('.mzr-stage'), footEl = () => rev.querySelector('.mzr-foot');
+const queue = () => R.filter ? R.q.filter(id => cards.get(id).deck === R.filter) : R.q;
+const REST = ['none', 'translate(7px,9px) rotate(1.6deg) scale(.985)', 'translate(-8px,14px) rotate(-1.9deg) scale(.97)'];
+function boxFor(c){ const s = stage().getBoundingClientRect(), z = SHAPES[c.shape] || SHAPES.h, k = Math.min((s.width - 40) / z.w, (s.height - 44) / z.h, 2.1); return [Math.round(z.w * k), Math.round(z.h * k)]; }
+function tapeLayer(side, pg){
+  const T = pg.strokes.filter(s => s.t === 'tape'); if (!T.length) return;
+  let v = side.querySelector('svg'); if (!v){ v = document.createElementNS(A.SVGNS, 'svg'); v.setAttribute('viewBox', `0 0 ${pg.w} ${pg.h}`); v.setAttribute('preserveAspectRatio', 'none'); side.appendChild(v); }
+  v.replaceChildren(...T.map(A.tapeEl));
+}
+function makeEl(id){
+  const c = cards.get(id), [w, h] = boxFor(c), el = document.createElement('div');
+  el.className = 'mzr-c'; el.style.setProperty('--w', w + 'px'); el.style.setProperty('--h', h + 'px');
+  el.innerHTML = `<div class="mzr-f"><div class="mzr-s"></div>${c.faces === 2 ? '<div class="mzr-s b"></div>' : ''}</div>`;
+  const o = { id, el, w, h, two:c.faces === 2, pages:null, ok:null };
+  o.ok = (async () => {
+    let b = null; try { b = await getBody(id); } catch(e){ console.warn(e); }
+    const sides = el.querySelectorAll('.mzr-s');
+    if (!b){ sides[0].innerHTML = '<div class="mzr-end" style="color:#555">Esta tarjeta está en tu Drive.<br>Conéctate para verla.</div>'; return; }
+    o.pages = JSON.parse(JSON.stringify(b.pages)).slice(0, c.faces); /* own copy: every tape starts covered */
+    for (let i = 0; i < o.pages.length; i++){ const cv = await paintFace(o.pages[i], w, false); if (sides[i]){ sides[i].prepend(cv); tapeLayer(sides[i], o.pages[i]); } }
+    if (R && queue()[0] === id && !R.mesa) paintFoot();
+  })();
+  return o;
+}
+function drop(o){ o.el.querySelectorAll('canvas').forEach(c => { c.width = 0; }); o.el.remove(); R && R.els.get(o.id) === o && R.els.delete(o.id); }
+/* puts the first three cards of the pile on the table */
+function deal(from){
+  if (R.mesa) return;
+  const st = stage(), q = queue(); let pile = st.querySelector('.mzr-pile');
+  if (!pile){ st.innerHTML = '<div class="mzr-pile"></div>'; pile = st.firstChild; R.els.forEach(drop); }
+  const top = q.slice(0, 3);
+  [...R.els.values()].forEach(o => { if (!top.includes(o.id)) drop(o); });
+  st.querySelectorAll('.mzr-end').forEach(x => x.parentNode === st && x.remove());
+  for (let i = top.length - 1; i >= 0; i--){
+    let o = R.els.get(top[i]);
+    const fresh = !o; if (fresh){ o = makeEl(top[i]); R.els.set(top[i], o); }
+    if (i === 0 && from && fresh){ o.el.style.transform = from; pile.appendChild(o.el); o.el.getBoundingClientRect(); }
+    else if (fresh){ o.el.style.transform = REST[Math.min(2, i + 1)]; pile.appendChild(o.el); o.el.getBoundingClientRect(); }
+    o.el.style.zIndex = 10 - i; o.el.style.transform = REST[i];
+    if (i) o.el.classList.remove('flip');
+  }
+  R.seen = false; if (!q.length) finish();
+  paintTop(); paintFoot();
+}
+function paintTop(){
+  const q = queue(), c = q[0] && cards.get(q[0]);
+  rev.querySelector('.t strong').textContent = R.mesa ? (R.filter ? decks.get(R.filter).name : 'Tu mesa') : c ? pathTxt(c.deck) : 'Repaso';
+  rev.querySelector('.t small').textContent = q.length ? (q.length === 1 ? 'Queda 1' : 'Quedan ' + q.length) + (R.filter ? ' de este mazo' : '') : '';
+  rev.querySelector('[data-r="undo"]').disabled = !R.past.length;
+  rev.querySelector('[data-r="mesa"]').hidden = R.mesa;
+}
+const curEl = () => R.els.get(queue()[0]);
+const covered = o => !!(o && o.pages && o.pages[0].strokes.some(s => s.t === 'tape' && !A.tapeShown.has(s)));
+function answered(){ const o = curEl(); return !!o && !!o.pages && (R.seen || (!o.two && !covered(o))); }
+function paintFoot(){
+  const f = footEl(); if (!f) return;
+  if (R.mesa){ f.innerHTML = `<button type="button" class="btn" data-r="todo">${R.filter ? 'Ver todos los mazos' : 'Repasar todo junto'}</button>${R.filter ? '<button type="button" class="btn primary" data-r="go">Repasar este mazo</button>' : ''}`; return; }
+  const o = curEl(); if (!o){ f.innerHTML = ''; return; }
+  const turn = o.two ? 'Voltear' : covered(o) ? 'Destapar todo' : '';
+  if (R.mode === 'free'){ f.innerHTML = `<button type="button" class="btn" data-r="undo" ${R.past.length ? '' : 'disabled'}>${svg('left', 18)}Anterior</button>${turn ? `<button type="button" class="btn" data-r="turn">${turn}</button>` : ''}<button type="button" class="btn primary" data-r="next">Siguiente${svg('right', 18)}</button>`; return; }
+  if (!answered()){ f.innerHTML = `<button type="button" class="btn primary" data-r="turn" ${o.pages ? '' : 'disabled'}>${turn || 'Cargando…'}</button>`; return; }
+  const op = options(prog.get(o.id));
+  f.innerHTML = [[1, 'Otra vez'], [3, 'Bien'], [4, 'Fácil']].map(([g, l]) => `<button type="button" class="gr g${g}" data-g="${g}">${l}<small>${ivTxt(op[g].iv)}</small></button>`).join('');
+}
+function turn(){
+  const o = curEl(); if (!o || !o.pages) return;
+  if (o.two){ o.el.classList.toggle('flip'); R.seen = true; }
+  else { o.pages[0].strokes.forEach(s => { if (s.t === 'tape') A.tapeShown.add(s); }); tapeLayer(o.el.querySelector('.mzr-s'), o.pages[0]); R.seen = true; }
+  paintFoot();
+}
+/* the card leaves the way it was thrown */
+const OUT = { 1:'translate(-130vw,6vh) rotate(-24deg)', 3:'translate(130vw,6vh) rotate(24deg)', 4:'translate(8vw,-130vh) rotate(9deg)', 0:'translate(-130vw,4vh) rotate(-18deg)' };
+function pass(g){
+  const o = curEl(); if (!o || !o.pages && R.mode === 'due') return;
+  const id = o.id, i = R.q.indexOf(id), old = prog.get(id) || null;
+  R.els.delete(id); o.el.classList.remove('drag'); o.el.style.zIndex = 20; o.el.style.transition = 'transform .38s cubic-bezier(.4,.1,.7,.6)'; o.el.style.transform = OUT[g];
+  setTimeout(() => drop(o), 400);
+  R.q.splice(i, 1); let re = false;
+  if (g){
+    const p = options(old)[g]; p.id = id; prog.set(id, p); put('prog', p); markSync(20000);
+    if (g === 1){ re = true; R.again++; const q = queue(); const at = q[Math.min(3, q.length)]; R.q.splice(at ? R.q.indexOf(at) : R.q.length, 0, id); }
+  }
+  R.past.push({ id, g, old, i, re }); deal();
+}
+function goBack(){
+  const h = R.past.pop(); if (!h) return;
+  if (h.re) R.q.splice(R.q.indexOf(h.id), 1);
+  if (h.g){ if (h.g === 1) R.again--; const p = h.old ? Object.assign({}, h.old, { back:Date.now() }) : { id:h.id, void:1, last:0, due:0, s:W[2], d:5, reps:0, lapses:0, back:Date.now() }; if (h.old) prog.set(h.id, p); else prog.delete(h.id); put('prog', p); markSync(20000); }
+  R.q.splice(h.i, 0, h.id);
+  if (R.filter && cards.get(h.id).deck !== R.filter) R.filter = null;
+  if (R.filter){ const q = queue(); if (q[0] !== h.id){ R.q.splice(R.q.indexOf(h.id), 1); R.q.splice(R.q.indexOf(q[0]), 0, h.id); } }
+  const o = R.els.get(h.id); if (o) drop(o);
+  R.mesa = false; deal(OUT[h.g]);
+}
+function finish(){
+  const st = stage(), left = R.filter && R.q.length, n = new Set(R.past.map(p => p.id)).size;
+  st.insertAdjacentHTML('beforeend', `<div class="mzr-end"><strong>${left ? 'Terminaste este mazo' : R.mode === 'due' ? 'Listo por hoy' : 'Terminaste el repaso'}</strong><p>${plural(n, 'tarjeta repasada', 'tarjetas repasadas')}${R.again ? `. Marcaste «Otra vez» ${plural(R.again, 'vez', 'veces')}` : ''}.</p><div>${left ? `<button type="button" class="btn primary" data-r="todo">Seguir con lo demás (${R.q.length})</button>` : ''}<button type="button" class="btn" data-r="again">Repasar de nuevo, libre</button><button type="button" class="btn${left ? '' : ' primary'}" data-r="close">Volver a mis mazos</button></div></div>`);
+}
+function closeReview(){ if (!R) return; R.els.forEach(drop); R = null; rev.hidden = true; rev.innerHTML = ''; if (on) render(); markSync(1500, true); }
+
+/* ---------- the table: pinch in to see every deck of this review as a pile; spread the fingers over one to enter it ---------- */
+const sid = id => [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7);
+function openMesa(){
+  R.mesa = true; R.els.forEach(drop); R.els.clear();
+  const ds = [...new Set(R.q.concat(R.past.map(p => p.id)).map(id => cards.get(id).deck))], one = R.filter || ds.length === 1 ? R.filter || ds[0] : null;
+  const pic = (id, c, i) => { const s = sid(id); return `<span style="--c:${c};transform:rotate(${(s % 90) / 13}deg) translate(${s % 7}px,${(s >> 3) % 6}px);z-index:${9 - i}"><img alt="" data-th="${id}"></span>`; };
+  let h = '';
+  if (one) h = R.q.filter(id => cards.get(id).deck === one).slice(0, 150).map(id => `<button type="button" class="mzr-st" data-top="${id}"><div class="p">${pic(id, decks.get(one).color, 0)}</div><b>${esc(cards.get(id).name)}</b></button>`).join('');
+  else h = ds.map(k => { const d = decks.get(k), L = R.q.filter(id => cards.get(id).deck === k), sh = L.length ? L : R.past.map(p => p.id).filter(id => cards.get(id).deck === k); return `<button type="button" class="mzr-st${L.length ? '' : ' done'}" data-stack="${k}" ${L.length ? '' : 'disabled'}><div class="p">${[...new Set(sh)].slice(0, 4).map((id, i) => pic(id, d.color, i)).join('')}</div><b>${esc(d.name)}</b><small>${L.length ? plural(L.length, 'tarjeta', 'tarjetas') : 'Terminado'}</small></button>`; }).join('');
+  stage().innerHTML = `<div class="mzr-mesa"><div class="g">${h || '<div style="color:var(--muted);padding-top:10vh">No quedan tarjetas en la mesa.</div>'}</div></div>`;
+  watchThumbs(stage()); paintTop(); paintFoot();
+}
+function leaveMesa(filter, top){
+  R.mesa = false; if (filter !== undefined) R.filter = filter;
+  if (top){ R.q.splice(R.q.indexOf(top), 1); R.q.unshift(top); }
+  stage().innerHTML = ''; deal('scale(.35)');
+}
+rev.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !R || b.disabled) return;
+  if (b.dataset.g){ pass(+b.dataset.g); return; }
+  if (b.dataset.stack){ leaveMesa(b.dataset.stack); return; }
+  if (b.dataset.top){ leaveMesa(undefined, b.dataset.top); return; }
+  const a = b.dataset.r;
+  if (a === 'close') closeReview(); else if (a === 'undo') goBack(); else if (a === 'mesa') openMesa(); else if (a === 'turn') turn(); else if (a === 'next') pass(0);
+  else if (a === 'go') leaveMesa(); else if (a === 'again') startReview(R.ids, 'free', R.mix);
+  else if (a === 'todo'){ if (R.mesa && R.filter){ R.filter = null; openMesa(); } else leaveMesa(null); }
+});
+/* fingers and pen on the pile */
+const pts = new Map(); let G = null;
+const tagTxt = { 1:'Otra vez', 3:'Bien', 4:'Fácil' };
+function dirOf(dx, dy, vx, vy, o){
+  if (Math.abs(dy) > Math.abs(dx) * 1.2) return dy < -o.h * .24 || (vy < -.7 && dy < -40) ? 4 : 0;
+  return Math.abs(dx) > o.w * .24 || (Math.abs(vx) > .55 && Math.abs(dx) > 34 && vx * dx > 0) ? dx > 0 ? 3 : 1 : 0;
+}
+rev.addEventListener('pointerdown', e => {
+  if (!R || !e.target.closest('.mzr-stage') || (e.target.closest('.mzr-end') && e.target.closest('button'))) return;
+  pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (pts.size === 2){
+    const [a, b] = [...pts.values()]; if (G && G.o){ G.o.el.classList.remove('drag'); G.o.el.style.transform = REST[0]; tag(); }
+    G = { pinch:true, d0:Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), r:1, x:(a.x + b.x) / 2, y:(a.y + b.y) / 2, el:stage().querySelector('.mzr-pile,.mzr-mesa') };
+    if (R.mesa) for (const id of pts.keys()) try { stage().setPointerCapture(id); } catch(_){}
+    return;
+  }
+  if (pts.size > 2 || R.mesa) return;
+  const o = curEl(); if (!o || !e.target.closest('.mzr-c')) return;
+  try { stage().setPointerCapture(e.pointerId); } catch(_){}
+  G = { o, id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, lt:performance.now(), vx:0, vy:0, moved:false, low:e.clientY > o.el.getBoundingClientRect().top + o.h / 2 ? -1 : 1 };
+});
+function tag(g){ let t = stage().querySelector('.mzr-tag'); if (!g || !tagTxt[g] || R.mode === 'free'){ if (t) t.style.opacity = 0; return; } if (!t){ t = document.createElement('div'); stage().appendChild(t); } t.className = 'mzr-tag g' + g; t.textContent = tagTxt[g]; t.style.opacity = 1; }
+rev.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p || !G || !R) return; p.x = e.clientX; p.y = e.clientY;
+  if (G.pinch){ if (pts.size < 2) return; const [a, b] = [...pts.values()]; G.r = clamp(Math.hypot(a.x - b.x, a.y - b.y) / G.d0, .3, 2); if (G.el){ G.el.style.transition = 'none'; G.el.style.transform = `scale(${R.mesa ? clamp(G.r, .9, 1.6) : clamp(G.r, .3, 1.15)})`; } return; }
+  if (e.pointerId !== G.id) return;
+  const dx = e.clientX - G.x, dy = e.clientY - G.y; if (!G.moved && Math.hypot(dx, dy) < 9) return;
+  G.moved = true; const n = performance.now(), dt = Math.max(1, n - G.lt); G.vx = .7 * (e.clientX - G.lx) / dt + .3 * G.vx; G.vy = .7 * (e.clientY - G.ly) / dt + .3 * G.vy; G.lx = e.clientX; G.ly = e.clientY; G.lt = n;
+  G.o.el.classList.add('drag'); G.o.el.style.transform = `translate(${dx}px,${dy}px) rotate(${clamp(dx * .035 * G.low, -16, 16)}deg)`;
+  tag(R.mode === 'due' && answered() ? dirOf(dx, dy, 0, 0, G.o) : 0);
+});
+function up(e){
+  if (!pts.delete(e.pointerId) || !G || !R) return;
+  const g = G;
+  if (g.pinch){
+    G = null; pts.clear(); if (g.el){ g.el.style.transition = 'transform .25s'; g.el.style.transform = ''; }
+    if (!R.mesa && g.r < .78) openMesa();
+    else if (R.mesa && g.r > 1.22){
+      const c = [...stage().querySelectorAll('.mzr-st:not([disabled])')].map(b => { const r = b.getBoundingClientRect(); return [Math.hypot(r.left + r.width / 2 - g.x, r.top + r.height / 2 - g.y), b]; }).sort((a, b) => a[0] - b[0])[0]; if (c) c[1].click();
+    } else if (R.mesa && g.r < .8 && R.filter){ R.filter = null; openMesa(); }
+    return;
+  }
+  if (e.pointerId !== g.id) return; G = null; tag();
+  const dx = e.clientX - g.x, dy = e.clientY - g.y, o = g.o;
+  if (e.type === 'pointercancel'){ o.el.classList.remove('drag'); o.el.style.transform = REST[0]; return; }
+  if (!g.moved){ tap(o, e.clientX, e.clientY); return; }
+  if (performance.now() - g.lt > 90) g.vx = g.vy = 0;
+  const d = dirOf(dx, dy, g.vx, g.vy, o); o.el.classList.remove('drag'); o.el.getBoundingClientRect();
+  if (R.mode === 'free'){ if (d === 1 || d === 4){ pass(0); return; } o.el.style.transform = REST[0]; if (d === 3 && R.past.length) goBack(); return; }
+  if (d && answered()){ pass(d); return; }
+  o.el.style.transform = REST[0]; if (d) turn(); /* not answered yet: first see the other side */
+}
+rev.addEventListener('pointerup', up); rev.addEventListener('pointercancel', up);
+function tap(o, x, y){
+  if (!o.pages) return;
+  const back = o.el.classList.contains('flip'), pg = o.pages[back ? 1 : 0], r = o.el.getBoundingClientRect(), px = (x - r.left) / r.width * pg.w, py = (y - r.top) / r.height * pg.h;
+  const T = pg.strokes.filter(s => s.t === 'tape' && A.tapeHit(s, px, py, 3)).pop();
+  if (T){ if (A.tapeShown.has(T)) A.tapeShown.delete(T); else A.tapeShown.add(T); tapeLayer(o.el.querySelectorAll('.mzr-s')[back ? 1 : 0], pg); if (!o.two && !covered(o)) R.seen = true; paintFoot(); return; }
+  if (o.two) turn();
+}
+document.addEventListener('keydown', e => {
+  if (!R || rev.hidden) return; const k = e.key; e.stopPropagation();
+  if (k === 'Escape') closeReview(); else if (R.mesa) return;
+  else if (k === ' ' || k === 'Enter'){ if (e.target.closest && e.target.closest('button')) return; e.preventDefault(); turn(); }
+  else if (R.mode === 'free'){ if (k === 'ArrowRight') pass(0); if (k === 'ArrowLeft') goBack(); }
+  else if (answered() && '123'.includes(k)) pass([1, 3, 4][+k - 1]);
+}, true);
+let rsT = 0; window.addEventListener('resize', () => { if (R && !R.mesa){ clearTimeout(rsT); rsT = setTimeout(() => { if (R && !R.mesa){ const seen = R.seen; R.els.forEach(drop); R.els.clear(); deal(); if (seen) curEl().ok.then(() => R && turn()); } }, 250); } });
+
+/* ---------- copy in Drive: one small file per card + one index, in DrawSky/Mazos ----------
+   records are joined one by one and the newest wins, so two devices never erase each other's work */
+let syncT = 0, syncAt = 0, syncing = null, again = false;
+const LOCAL = ['up', 'need', 'op', 'sz']; /* kept only on this device */
+const clean = c => { const o = Object.assign({}, c); LOCAL.forEach(k => delete o[k]); return o; };
+const acct = () => kv.email || (A.account(A.prefs.mainAccount) ? A.prefs.mainAccount : (A.prefs.accounts[0] || {}).email);
+function setDrive(s){ driveSt = s; paintSync(); }
+const dirty = () => !!kv.dirty;
+async function settled(){ while (pumping || pend.size){ if (saveSt === 'error') throw new Error('sin guardar en la tableta'); await new Promise(r => setTimeout(r, 40)); } }
+const canon = L => L.slice().sort((a, b) => a.id < b.id ? -1 : 1).map(o => JSON.stringify(o, Object.keys(o).sort()));
+const pack = x => `{"v":1,"decks":[${canon(x.decks || [])}],"cards":[${canon(x.cards || [])}],"prog":[${canon(x.prog || [])}]}`;
+function markSync(ms, look){ /* look: only check, nothing changed here */
+  if (!loaded) return;
+  if (!look && !kv.dirty){ kv.dirty = 1; put('kv', kv); }
+  const e = acct(); if (!syncing) setDrive(!e ? 'none' : !navigator.onLine ? 'offline' : !A.tokenOk(e) ? 'auth' : dirty() ? 'pend' : 'saved');
+  const at = Date.now() + ms; if (syncT && syncAt <= at) return; clearTimeout(syncT); syncAt = at; syncT = setTimeout(() => { syncT = 0; sync(); }, ms);
+}
+function syncTap(){
+  if (saveSt === 'error'){ pump(); return; }
+  const e = acct(); if (!navigator.onLine){ toast('Sin internet: tus mazos están guardados en la tableta y suben solos después.'); return; }
+  if (!e) A.requestToken(null, m => { if (m) sync(); }); else A.withToken(e, () => sync());
+}
+const jf = async (e, u, o) => (await A.gfetch(e, u, o)).json();
+async function folder(e){
+  if (kv.folder) return kv.folder;
+  const base = await A.driveFolder(e), q = encodeURIComponent(`name='Mazos' and '${base}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const r = await jf(e, `${A.DRIVE}/files?q=${q}&fields=files(id)&pageSize=1`);
+  kv.folder = r.files && r.files[0] ? r.files[0].id : (await jf(e, `${A.DRIVE}/files?fields=id`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ name:'Mazos', parents:[base], mimeType:'application/vnd.google-apps.folder' }) })).id;
+  return kv.folder;
+}
+async function mergeCard(r){
+  const l = cards.get(r.id);
+  if (!l){ const c = Object.assign({}, r, { need:r.ct || 0 }); cards.set(c.id, c); put('cards', c); return; }
+  const rc = r.ct || 0, lc = l.ct || 0; let n = Object.assign({}, (r.t || 0) > (l.t || 0) ? r : clean(l)); LOCAL.forEach(k => { if (l[k] !== undefined) n[k] = l[k]; });
+  n.fid = l.fid || r.fid; n.ct = lc;
+  if (rc > lc){
+    if (lc !== (l.up || 0) && !l.del){ /* written on both devices: keep this version too, as another card */
+      const b = await getBody(l.id); if (b){ const k = Object.assign(clean(l), { id:newId(), name:l.name + ' (otra versión)', ord:(l.ord || 0) + .001 }); delete k.fid; b.own = []; writeBody(k, { pages:JSON.parse(JSON.stringify(b.pages)), own:[] }); }
+    }
+    n.ct = rc; n.need = rc; n.up = rc; n.fid = r.fid || n.fid; bodies.delete(r.id); thumbs.delete(r.id);
+    const seen = A.doc() && A.doc().cardId === r.id; A.closeCard(r.id, true, true); if (seen) setTimeout(() => openCard(r.id), 300);
+  }
+  cards.set(n.id, n); put('cards', n);
+}
+const stamp = p => Math.max(p.last || 0, p.back || 0);
+async function mergeIndex(x){
+  for (const d of x.decks || []){ const l = decks.get(d.id); if (!l || (d.t || 0) > (l.t || 0)){ decks.set(d.id, d); put('decks', d); } }
+  for (const c of x.cards || []){ const l = cards.get(c.id); if (!l || (c.t || 0) > (l.t || 0) || (c.ct || 0) > (l.ct || 0) || (c.fid && !l.fid)) await mergeCard(c); }
+  for (const p of x.prog || []){ const l = await getOne('prog', p.id); if (!l || stamp(p) > stamp(l)){ if (p.void) prog.delete(p.id); else prog.set(p.id, p); put('prog', p); } }
+}
+async function sync(){
+  if (syncing){ again = true; return syncing; }
+  const e = acct();
+  if (!loaded || !e){ setDrive('none'); return; } if (!navigator.onLine){ setDrive('offline'); return; } if (!A.tokenOk(e)){ setDrive('auth'); return; }
+  syncing = (async () => {
+    setDrive('saving'); kv.email = e; delete kv.dirty; let done = false;
+    try {
+      await settled(); purge();
+      for (let tries = 0; tries < 4 && !done; tries++){
+        const q = encodeURIComponent("appProperties has { key='dsmz' and value='index' } and trashed=false");
+        const files = (await jf(e, `${A.DRIVE}/files?q=${q}&fields=files(id,headRevisionId)&orderBy=createdTime&pageSize=5`)).files || [];
+        const main = files[0], same = files.length === 1 && main.id === kv.fileId && main.headRevisionId === kv.rev;
+        let far = same ? kv.str : null;
+        if (!same) for (const f of files){ const x = await jf(e, `${A.DRIVE}/files/${f.id}?alt=media`); if (files.length === 1) far = pack(x); await mergeIndex(x); }
+        const dir = await folder(e);
+        for (const c of [...cards.values()]){
+          if (c.gone){ if (c.fid && !c.off){ await A.gfetch(e, `${A.DRIVE}/files/${c.fid}`, { method:'PATCH', headers:{ 'Content-Type':'application/json' }, body:'{"trashed":true}' }).catch(x => { if (x.auth) throw x; }); c.off = 1; putCard(c); } continue; }
+          if (!c.ct || c.ct === c.up || c.need) continue;
+          await upCard(e, c.id, dir);
+        }
+        await settled();
+        const str = pack({ decks:[...decks.values()], cards:[...cards.values()].map(clean), prog:await getAll('prog') });
+        if (main && str === far){ kv.fileId = main.id; kv.rev = main.headRevisionId; kv.str = str; done = true; break; }
+        if (main && !same){ /* someone else could have written meanwhile */ const m = await jf(e, `${A.DRIVE}/files/${main.id}?fields=headRevisionId`); if (m.headRevisionId !== main.headRevisionId) continue; }
+        const res = await A.driveUpload(e, main ? main.id : null, new TextEncoder().encode(str), main ? {} : { name:'mazos-indice.json', parents:[dir], mimeType:'application/json', appProperties:{ dsmz:'index' }, description:'DrawSky usa este archivo para tus mazos. No lo borres.' }, 'application/json');
+        kv.fileId = res.id; kv.rev = res.headRevisionId; kv.str = str; done = true;
+      }
+      if (!done) throw new Error('muchos cambios a la vez');
+      put('kv', kv); setDrive(kv.dirty ? 'pend' : 'saved'); prune(LOCAL_MAX);
+    } catch(x){
+      console.warn('mazos: Drive', x); kv.dirty = 1; if (x && x.status === 404) delete kv.folder; put('kv', kv);
+      setDrive(x && x.auth ? 'auth' : navigator.onLine ? 'error' : 'offline'); if (!(x && x.auth) && navigator.onLine) setTimeout(() => markSync(60000), 0);
+    }
+  })();
+  await syncing; syncing = null; if (on && !menuOpen()) render();
+  if (again){ again = false; markSync(15000); }
+}
+const menuOpen = () => !menu.hidden || !wrap.hidden || !!R;
+async function upCard(e, id, dir){
+  const c0 = cards.get(id), b = pend.has('body|' + id) ? pend.get('body|' + id).rec : bodies.get(id) || await getOne('body', id); if (!b) return;
+  const ct = b.ct, imgs = {}; let miss = false;
+  for (const k of usedImgs(b)){ await A.stkLoad(k); const u = A.stkData.get(k); if (u) imgs[k] = u; else miss = true; }
+  const bytes = new TextEncoder().encode(JSON.stringify({ v:1, id, ct, pages:b.pages, imgs }));
+  const make = () => A.driveUpload(e, null, bytes, { name:`tarjeta-${id}.json`, parents:[dir], mimeType:'application/json', appProperties:{ dsmz:'card' } }, 'application/json');
+  let r; if (c0.fid){ try { r = await A.driveUpload(e, c0.fid, bytes, { trashed:false }, 'application/json'); } catch(x){ if (x.status !== 404) throw x; r = await make(); } } else r = await make();
+  const c = cards.get(id); c.fid = r.id; c.up = ct; c.sz = miss ? 0 : bytes.length; put('cards', c); /* sz 0: a picture was missing, never free this one */
+}
+async function fetchBody(c){
+  const e = acct(); if (!c.fid || !e || !A.tokenOk(e) || !navigator.onLine) return null;
+  const x = await jf(e, `${A.DRIVE}/files/${c.fid}?alt=media`); if (!x || x.id !== c.id || !Array.isArray(x.pages)) return null;
+  const own = []; for (const k in x.imgs || {}) if (!await A.stkHas(k)) own.push(k);
+  A.stkAdopt(x.imgs || {}); const b = { id:c.id, ct:x.ct, pages:x.pages, own };
+  c = cards.get(c.id); c.sz = JSON.stringify(x).length; delete c.need; c.up = x.ct; if ((c.ct || 0) < x.ct) c.ct = x.ct; put('body', b); put('cards', c); return b;
+}
+/* frees the tablet: only cards already in Drive, the ones you have not opened for longest */
+async function prune(max){
+  const have = new Set(await tx(['body'], 'readonly', t => t.objectStore('body').getAllKeys())), open = new Set(A.docs.map(d => d.cardId));
+  const L = [...cards.values()].filter(c => have.has(c.id) && c.sz && c.up === c.ct && c.fid && !open.has(c.id) && !(R && R.q.includes(c.id))).sort((a, b) => (a.op || 0) - (b.op || 0));
+  let sum = L.reduce((n, c) => n + c.sz, 0), n = 0;
+  for (const c of L){
+    if (sum <= max) break;
+    const b = await getOne('body', c.id); if (!b || b.ct !== c.up || pend.has('body|' + c.id)) continue;
+    await tx(['body', 'thumbs'], 'readwrite', t => { t.objectStore('body').delete(c.id); if (!max) t.objectStore('thumbs').delete(c.id); }); bodies.delete(c.id);
+    for (const k of b.own || []) await A.stkDrop(k);
+    sum -= c.sz; n++;
+  }
+  return n;
+}
+window.addEventListener('online', () => markSync(1500, true)); window.addEventListener('offline', () => setDrive('offline'));
+document.addEventListener('visibilitychange', () => { if (!loaded) return; if (document.visibilityState === 'hidden'){ if (dirty()) sync(); } else markSync(1500, true); });
+setTimeout(() => load().then(() => markSync(1500, true)).catch(e => console.warn(e)), 3500);
+
+return { show, hide, onDoc, saveDoc, isOn:() => on, openCard, rename:renameCard,
+  deckPath:d => { const c = cards.get(d.cardId); return c ? pathTxt(c.deck) : ''; },
+  needsToken:() => loaded && dirty() ? acct() : null, sync:() => markSync(300), free:() => load().then(() => prune(0)),
+  _t:{ nextProg, options, decks, cards, prog, pend, sync, getBody, prune, kv:() => kv, R:() => R } };
+};

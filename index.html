@@ -839,7 +839,7 @@ input[type=range]{accent-color:var(--accent)}
       <button class="btn" type="button" id="freeSpace">Liberar espacio</button>
     </div>
     <div class="group">
-      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 15-oct-2026 (58)</small></div>
+      <div class="lab">Cómo se guarda <small style="font-weight:500;color:var(--muted)">· versión 23-dic-2026 (59)</small></div>
       <p class="hint">Los archivos de Drive se guardan dentro del mismo PDF: tus trazos se ven en Drive desde el celular o la computadora, y en DrawSky siguen siendo editables. Sin internet puedes seguir escribiendo en los archivos que ya abriste; se suben solos cuando vuelve la conexión. Si alguien cambió el archivo en otro lugar, DrawSky guarda tus trazos como copia para no pisar nada. Los cuadernos y PDFs de la tableta se suben con "Subir a Drive" a una carpeta llamada DrawSky.</p>
     </div>
   </section>
@@ -850,6 +850,7 @@ input[type=range]{accent-color:var(--accent)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="stickers.js"></script>
+<script src="mazos.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1090,8 +1091,9 @@ function makePage(d, spec){
   p.num = document.createElement('div'); p.num.className = 'pnum'; el.appendChild(p.num);
   return p;
 }
-function reindex(d){ d.pages.forEach((p, i) => { p.i = i; p.el.dataset.i = i; p.num.textContent = i + 1; }); }
-const baseWidth = () => Math.max(240, Math.min(viewer.clientWidth - 32, 920));
+function reindex(d){ d.pages.forEach((p, i) => { p.i = i; p.el.dataset.i = i; p.num.textContent = d.kind === 'card' ? (d.pages.length === 2 ? ['Anverso', 'Reverso'][i] : '') : i + 1; }); }
+const baseWidth = () => { const c = doc && doc.kind === 'card' && doc.pages[0]; /* a study card fits whole on the screen */
+  return c ? Math.max(240, Math.min(viewer.clientWidth - 130, (viewer.clientHeight - 48) * c.wPt / c.hPt, 1100)) : Math.max(240, Math.min(viewer.clientWidth - 32, 920)); };
 function sizePage(p){
   const ref = Math.max(...p.doc.pages.map(q => q.wPt)) || p.wPt;
   const w = Math.round(baseWidth() * zoom * (p.wPt / ref)), h = Math.round(w * p.hPt / p.wPt);
@@ -1226,21 +1228,21 @@ function updateDocMeta(){
   if (!doc) return;
   $('#docName').textContent = doc.name;
   const n = doc.pages.length, pages = `${n} ${n === 1 ? 'página' : 'páginas'}`;
-  $('#docMeta').textContent = doc.kind === 'sample' ? pages + ' · ejemplo para probar el S Pen' : doc.drive ? pages + ' · Drive · ' + doc.drive.email : doc.kind === 'notebook' ? pages + ' · cuaderno en la tableta' : doc.kind === 'image' ? 'Imagen de la tableta' : pages + ' · PDF de la tableta';
+  $('#docMeta').textContent = doc.kind === 'card' ? mz.deckPath(doc) : doc.kind === 'sample' ? pages + ' · ejemplo para probar el S Pen' : doc.drive ? pages + ' · Drive · ' + doc.drive.email : doc.kind === 'notebook' ? pages + ' · cuaderno en la tableta' : doc.kind === 'image' ? 'Imagen de la tableta' : pages + ' · PDF de la tableta';
   $('#pageTotal').textContent = n;
   renderDriveBtn();
 }
 function mountDoc(){
   pagesEl.innerHTML = '';
   for (const p of doc.pages) pagesEl.appendChild(p.el);
-  pagesEl.appendChild(addPageBtn); addPageBtn.hidden = doc.kind === 'image';
+  pagesEl.appendChild(addPageBtn); addPageBtn.hidden = doc.kind === 'image' || doc.kind === 'card';
   reindex(doc); renderAllNotes(doc); renderMarks(doc);
 }
 
 /* ---------- tabs ---------- */
 const tabsEl = $('#tabs');
 function renderTabs(){
-  tabsEl.innerHTML = `<div class="tab" role="presentation" aria-selected="${homeOn}"><button type="button" class="tab-main" data-home="1" role="tab" aria-selected="${homeOn}" style="padding-right:12px">${svg('home', 16)}<span>Inicio</span></button></div>` +
+  tabsEl.innerHTML = `<div class="tab" role="presentation" aria-selected="${homeOn && !mz.isOn()}"><button type="button" class="tab-main" data-home="1" role="tab" aria-selected="${homeOn && !mz.isOn()}" style="padding-right:12px">${svg('home', 16)}<span>Inicio</span></button></div><div class="tab" role="presentation" aria-selected="${mz.isOn()}"><button type="button" class="tab-main" data-mz="1" role="tab" aria-selected="${mz.isOn()}" style="padding-right:12px">${svg('cards', 16)}<span>Mazos</span></button></div>` +
     docs.map(d => `<div class="tab" role="presentation" aria-selected="${d === doc && !homeOn}">
       <button type="button" class="tab-main" data-tab="${d.id}" role="tab" aria-selected="${d === doc && !homeOn}" title="${esc(d.name)}">${svg(kindIcon(d.kind), 16)}<span>${esc(d.name)}</span></button>
       <button type="button" class="tab-x" data-close="${d.id}" aria-label="Cerrar ${esc(d.name)}">${svg('close', 16)}</button>
@@ -1249,6 +1251,7 @@ function renderTabs(){
 }
 tabsEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mz){ mz.show(); return; }
   if (b.dataset.home) showHome();
   else if (b.dataset.tab){ const d = docs.find(x => x.id === b.dataset.tab); if (d) switchTo(d); }
   else if (b.dataset.close){ const d = docs.find(x => x.id === b.dataset.close); if (d) closeDoc(d); }
@@ -1273,12 +1276,12 @@ function persistTabs(){
   prefs.openNb = docs.filter(d => d.kind === 'notebook' && !d.drive).map(d => d.key);
   const ses = prefs.session || (prefs.session = { view:{} });
   ses.tabs = docs.filter(d => d.kind === 'sample' || d.drive || (d.kind === 'notebook' && !d.drive)).map(d => d.key);
-  ses.cur = homeOn || !doc ? null : doc.key;
+  ses.cur = homeOn || !doc || doc.kind === 'card' ? null : doc.key;
   savePrefs();
 }
 /* where you were reading: page, position inside it and zoom, per file */
 function saveView(){
-  if (!doc || homeOn || restoring) return;
+  if (!doc || homeOn || restoring || doc.kind === 'card') return;
   const p = doc.pages[doc.cur]; if (!p) return;
   const ses = prefs.session || (prefs.session = { view:{} }); ses.view = ses.view || {};
   ses.view[doc.key] = { z:r2(zoom), pg:doc.cur, off:r2((viewer.scrollTop - p.el.offsetTop) / Math.max(1, p.cssH) * 1000) / 1000, x:Math.round(viewer.scrollLeft) };
@@ -1322,7 +1325,7 @@ function switchTo(d){
   if (!restoring) setTimeout(persistTabs, 0);
   if (doc === d && !homeOn) return;
   leaveDoc();
-  homeOn = false; homeEl.hidden = true; appEl.classList.remove('home-on');
+  homeOn = false; homeEl.hidden = true; appEl.classList.remove('home-on'); mz.hide(); mz.onDoc(d);
   clearWet();
   const rv = !d.viewDone && prefs.session && prefs.session.view && prefs.session.view[d.key];
   if (rv){ d.zoom = rv.z || 1; }
@@ -1338,14 +1341,14 @@ function switchTo(d){
 function showHome(){
   if (!restoring) setTimeout(persistTabs, 0);
   leaveDoc();
-  closeWheel();
+  closeWheel(); mz.hide(); mz.onDoc(null);
   homeOn = true; homeEl.hidden = false; appEl.classList.add('home-on');
   $('#docName').textContent = 'Inicio';
   $('#docMeta').textContent = `${lib.length} ${lib.length === 1 ? 'archivo' : 'archivos'}`;
   renderHome(); renderTabs(); renderDriveBtn(); refreshDriveList();
 }
 function addDoc(d){ docs.push(d); switchTo(d); persistTabs(); }
-function flushSave(d){ if (d.saveT){ clearTimeout(d.saveT); d.saveT = 0; store.set('drawsky:doc:' + d.key, serialize(d)); } }
+function flushSave(d){ if (d.kind === 'card'){ if (d.saveT){ clearTimeout(d.saveT); d.saveT = 0; d.saveAt = 0; mz.saveDoc(d); } return; } if (d.saveT){ clearTimeout(d.saveT); d.saveT = 0; store.set('drawsky:doc:' + d.key, serialize(d)); } }
 function closeDoc(d, discard){
   const i = docs.indexOf(d); if (i < 0) return;
   if (discard){ clearTimeout(d.saveT); d.saveT = 0; clearTimeout(d.syncT); d.syncT = 0; d.dirty = false; }
@@ -1365,13 +1368,13 @@ function closeDoc(d, discard){
 
 /* ---------- library (Inicio) ---------- */
 const LIB_KEY = 'drawsky:lib', KIND_LABEL = { notebook:'Cuaderno', pdf:'PDF', sample:'Hoja de prueba', image:'Imagen' };
-const kindIcon = k => k === 'pdf' ? 'pdf' : k === 'image' ? 'image' : 'book';
+const kindIcon = k => k === 'card' ? 'cards' : k === 'pdf' ? 'pdf' : k === 'image' ? 'image' : 'book';
 const homeEl = $('#home'), appEl = document.querySelector('.app');
 let lib = store.get(LIB_KEY); if (!Array.isArray(lib)) lib = [];
 let homeOn = false, homeFilter = 'all', homeQuery = '', libDelArmed = null;
 const libSave = () => store.set(LIB_KEY, lib);
 function libTouch(d, extra){
-  if (!d) return;
+  if (!d || d.kind === 'card') return;
   let e = lib.find(x => x.key === d.key);
   if (!e){ e = { key:d.key, created:Date.now(), opened:Date.now() }; lib.push(e); }
   Object.assign(e, { name:d.name, kind:d.kind, pages:d.pages.length }, extra || {});
@@ -1392,7 +1395,7 @@ async function makeThumb(d){
     if (e){ e.thumb = cv.toDataURL('image/jpeg', .72); libSave(); if (homeOn) renderHome(); }
   } catch(err){ console.warn(err); }
 }
-function thumbSoon(d){ clearTimeout(d.thumbT); d.thumbT = setTimeout(() => makeThumb(d), 1500); }
+function thumbSoon(d){ if (d.kind === 'card') return; clearTimeout(d.thumbT); d.thumbT = setTimeout(() => makeThumb(d), 1500); }
 function relTime(t){
   if (!t) return '—';
   const s = (Date.now() - t) / 1000;
@@ -1413,6 +1416,7 @@ function renderHome(){
   $('#hSide').innerHTML = `<button type="button" class="h-nav h-collapse" data-sidemin="1" title="${prefs.homeSideMin ? 'Mostrar la barra' : 'Contraer la barra'}" aria-label="${prefs.homeSideMin ? 'Mostrar la barra' : 'Contraer la barra'}">${svg('sidebar', 20)}<span>Contraer</span></button>` +
     `<h3>En la app</h3>` +
     [['all', 'Todos', 'pages'], ['notebook', 'Cuadernos', 'book'], ['pdf', 'PDFs', 'pdf'], ['image', 'Imágenes', 'image']].map(([k, l, ic]) => nav(`data-hf="${k}"`, homeFilter === k, svg(ic, 20), l, counts[k])).join('') +
+    nav('data-mz="1"', false, svg('cards', 20), 'Mazos') +
     `<h3>Carpetas</h3>` + allFolders().map(f => { const m = folderMeta(f); return nav(`data-hf="f:${esc(f)}"`, homeFilter === 'f:' + f, folderSvg(m.c, m.i, 'fmini'), f, lib.filter(e => e.folder === f).length); }).join('') +
     (prefs.fullDrive ? (prefs.dpins || []).filter(p => prefs.accounts.some(a => a.email === p.email)).map(p => { const m = dfolderMeta(p.id); return nav(`data-dpin="${esc(p.id)}"`, homeFilter === 'gdrive' && dnav && dnav.path[dnav.path.length - 1].id === p.id, folderSvg(m.c, m.i, 'fmini'), p.name); }).join('') : '') +
     nav('data-newfolder="1"', false, svg('plus', 20), 'Nueva carpeta') +
@@ -1498,6 +1502,7 @@ function doRename(){
   closeDlg(); renderTabs(); if (homeOn) renderHome(); else updateDocMeta();
 }
 $('#hSide').addEventListener('click', e => {
+  if (e.target.closest('[data-mz]')){ mz.show(); return; }
   if (e.target.closest('[data-learn]')){ openGuide(); return; }
   if (e.target.closest('[data-sidemin]')){ prefs.homeSideMin = !prefs.homeSideMin; savePrefs(); renderHome(); return; }
   if (e.target.closest('[data-fulldrive]')){ enableFullDrive(true); return; }
@@ -1550,6 +1555,12 @@ function serialize(d){
 }
 function save(){
   if (!doc) return;
+  if (doc.kind === 'card'){
+    /* study cards: saved a quarter of a second after each stroke, never later than 1.5 s even if you keep writing */
+    const c = doc; c.saveAt = c.saveAt || Date.now(); clearTimeout(c.saveT);
+    const go = () => { if (active && active.mode === 'draw' && Date.now() - c.saveAt < 1500){ c.saveT = setTimeout(go, 250); return; } c.saveT = 1; flushSave(c); };
+    c.saveT = setTimeout(go, 250); return;
+  }
   const d = doc; setStatus('Guardando…'); clearTimeout(d.saveT); markDirty(d);
   const run = () => {
     if (active && active.mode === 'draw'){ d.saveT = setTimeout(run, 700); return; }
@@ -2201,8 +2212,8 @@ function renderDriveBtn(){
   $('#focusBtn').hidden = homeOn || !doc;
   if (homeOn && document.querySelector('.app.focus')) setFocus(false);
   const lbl = $('#driveLbl'), st = $('#driveSt'), d = doc;
-  $('#driveBtn').hidden = homeOn || !d;
-  if (homeOn || !d){ st.hidden = true; return; }
+  $('#driveBtn').hidden = homeOn || !d || d.kind === 'card';
+  if (homeOn || !d || d.kind === 'card'){ st.hidden = true; return; }
   if (!d.drive){ lbl.textContent = 'Subir a Drive'; if (d.kind === 'sample'){ st.hidden = true; return; } st.textContent = 'Solo en este aparato'; st.className = 'warn'; st.hidden = false; return; }
   lbl.textContent = 'Guardar en Drive';
   const s = STATE[d.readonly ? 'readonly' : d.dstate || 'saved'] || STATE.saved;
@@ -2514,7 +2525,7 @@ $('#autoUpload').addEventListener('change', e => { prefs.autoUpload = e.target.c
 $('#fullDrive').addEventListener('change', e => enableFullDrive(e.target.checked));
 $('#autoSync').addEventListener('change', e => { prefs.autoSync = e.target.checked; savePrefs(); if (prefs.autoSync) docs.forEach(d => { if (d.dirty) scheduleSync(d, 2000); }); });
 $('#freeSpace').addEventListener('click', async () => {
-  await pruneCache(true); cacheInfo();
+  await pruneCache(true); await mz.free().catch(e => console.warn(e)); cacheInfo();
   toast('Listo. Se borraron las copias sin conexión; tus archivos siguen en Drive.');
 });
 /* Google sessions last one hour. Renewing needs a tap, so the next tap on any button (a tool, undo, a tab…) quietly renews it
@@ -2529,12 +2540,13 @@ document.addEventListener('click', e => {
     const t = tokens[d.drive.email];
     if (!t || t.exp < Date.now() + 8 * 60000 || (prefs.fullDrive && t.sc !== 'full')){ email = d.drive.email; break; }
   }
-  if (!email) return;
+  if (!email){ const m = mz.needsToken(), t = m && tokens[m]; if (m && (!t || t.exp < Date.now() + 8 * 60000 || (prefs.fullDrive && t.sc !== 'full'))) email = m; }
+  if (!email || e.target.closest('.mz-sync')) return;
   renewAt = performance.now();
   requestToken(email, got => {
     if (!got) return;
     docs.forEach(d => { if (d.drive && d.drive.email === got && d.dirty) scheduleSync(d, 300); });
-    toast('Sesión de Google renovada · tus cambios se suben a Drive');
+    mz.sync(); toast('Sesión de Google renovada · tus cambios se suben a Drive');
   });
 }, true);
 $('#driveBtn').addEventListener('click', () => {
@@ -5114,7 +5126,7 @@ function showLassoMenu(){
   if (lsel.zone){ lassoMenu.innerHTML = `<button type="button" data-l="card">${svg('cards', 18)}<span>Crear tarjeta</span></button>`; }
   else lassoMenu.innerHTML = lsel.locked ? B('unlock', 'unlock', 'Soltar') + B('copy', 'copy', 'Copiar')
     : (onlyStk ? [] : cols).map(c => `<button type="button" class="lc" data-lc="${c}" aria-label="Cambiar a este color" style="--c:${c}"></button>`).join('') +
-      B('copy', 'copy', 'Copiar') + B('cut', 'cut', 'Cortar') + B('dup', 'dup', 'Duplicar') + B('del', 'trash', 'Eliminar') + B('card', 'cards', 'Tarjeta') +
+      B('copy', 'copy', 'Copiar') + B('cut', 'cut', 'Cortar') + B('dup', 'dup', 'Duplicar') + B('del', 'trash', 'Eliminar') + (p.doc.kind === 'card' ? '' : B('card', 'cards', 'Tarjeta')) +
       (one ? B('lock', 'lock', 'Fijar') : '') + (one && one.k.startsWith('u:') && !prefs.myStk.some(m => 'u:' + m.id === one.k) ? B('mystk', 'sticker', 'A stickers') : '');
   lassoMenu.hidden = false;
   const top = r.top + box[1] * k - lassoMenu.offsetHeight - 56;
@@ -5839,6 +5851,7 @@ let clip = null;
 function clipCopy(p, idx){
   const st = idx.map(i => p.strokes[i]).filter(Boolean).map(s => { const c = JSON.parse(JSON.stringify(s)); delete c.lock; return c; });
   if (!st.length) return;
+  if (p.doc.own) p.doc.own = p.doc.own.filter(k => !st.some(s => s.k === k)); /* now shared with other pages: never freed */
   const mark = 'DrawSky-copia-' + Date.now().toString(36);
   clip = { strokes:st, mark, box:selBox(p, idx) };
   try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(mark).catch(() => {}); } catch(_){}
@@ -5868,7 +5881,7 @@ async function pasteImage(p, x, y, blob){
   try { im = await imageToData(blob, 1200); } catch(e){ console.warn(e); toast('No pude leer esa imagen.'); return; }
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), k = 'u:' + id;
   try { await idb.put('stk:' + id, { id:'stk:' + id, data:im.url, t:Date.now() }); } catch(e){ toast('La tableta no tiene espacio para guardar la imagen.'); return; }
-  stkData.set(k, im.url);
+  stkData.set(k, im.url); if (p.doc.own) p.doc.own.push(k);
   let w = Math.min(p.wPt * 0.5, im.w * 0.75), h = w * im.h / im.w;
   if (h > p.hPt * 0.6){ h = p.hPt * 0.6; w = h * im.w / im.h; }
   x = clamp(x, w / 2 + 4, p.wPt - w / 2 - 4); y = clamp(y, h / 2 + 4, p.hPt - h / 2 - 4);
@@ -5944,6 +5957,7 @@ function lassoMenuAct(a){
   }
   if (a === 'mystk'){
     const s = p.strokes[idx[0]], g = stkGeom(s);
+    if (p.doc.own){ p.doc.own = p.doc.own.filter(k => k !== s.k); save(); }
     prefs.myStk.unshift({ id:s.k.slice(2), ar:r2(g.w / g.h) }); savePrefs(); showLassoMenu();
     toast('Guardada en «Mis stickers»'); return true;
   }
@@ -7066,6 +7080,7 @@ tpanel.addEventListener('click', e => {
 function renameDoc(d, name){
   name = (name || '').trim().slice(0, 120);
   if (!name || name === d.name) return;
+  if (d.kind === 'card'){ mz.rename(d.cardId, name); return; }
   d.name = name;
   const e = lib.find(x => x.key === d.key); if (e){ e.name = name; libSave(); }
   if (d.drive) renameOnDrive(d.drive.email, d.drive.id, d.kind === 'image' ? fileNameFor(d) : name);
@@ -7310,6 +7325,17 @@ document.addEventListener('keydown', e => {
   if (map[e.key]) setTool(map[e.key]);
 });
 window.addEventListener('pagehide', () => { docs.forEach(flushSave); saveView(); });
+
+/* ---------- Mazos (study decks), in mazos.js ---------- */
+function commitEdits(){ clearLasso(); if (textEdit) commitText(); if (tbEdit) commitTable(); }
+const mz = window.DSMazos({ $, esc, svg, toast, clamp, newId, prefs, savePrefs, docs, SVGNS, DRIVE, doc:() => doc, tool:() => tool, setTool, newDoc, makePage, releasePage, addDoc, switchTo, showHome, renderTabs, updateDocMeta, scrollToPage, viewCenter, pasteImage,
+  drawStroke, renderBase, tplImage, stkPreload, stkLoad, stkData, stkAdopt, tapeEl, tapeHit, tapeShown, xfStroke, gfetch, driveUpload, driveFolder, tokenOk, withToken, requestToken, account,
+  commit:commitEdits, flush:flushSave, remount:() => { mountDoc(); layout(); renderRail(); },
+  stkHas:async k => stkData.has(k) || !!(await idb.get('stk:' + k.slice(2))),
+  stkDrop:async k => { stkData.delete(k); stkImg.delete(k); stkWait.delete(k); await idb.del('stk:' + k.slice(2)); },
+  closeCard(id, quiet, discard){ const d = docs.find(x => x.cardId === id); if (!d) return; if (d === doc && !homeOn) commitEdits(); if (!discard) flushSave(d); else { clearTimeout(d.saveT); d.saveT = 0; } closeDoc(d); }
+});
+window.__mz = mz;
 
 /* ---------- start ---------- */
 const setAppH = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
